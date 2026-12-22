@@ -1,0 +1,1671 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle de Notas Fiscais</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png">
+<style>
+:root{
+  --bg:#f4f5f7; --surface:#fff; --surface-2:#f8f9fb; --hover:#f2f4f7;
+  --border:#e4e7ec; --border-strong:#d0d5dd;
+  --text:#101828; --text-2:#344054; --muted:#667085;
+  --primary:#2563eb; --primary-hover:#1d4ed8; --primary-soft:#eef4ff;
+  --danger:#d92d20; --danger-soft:#fef3f2;
+  --success:#079455; --success-soft:#ecfdf3;
+  --warning:#b54708; --warning-soft:#fffaeb;
+  --shadow-sm:0 1px 2px rgba(16,24,40,.05);
+  --shadow-lg:0 24px 48px -12px rgba(16,24,40,.22);
+  --radius:12px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0c111d; --surface:#161b26; --surface-2:#1b212d; --hover:#222936;
+    --border:#283040; --border-strong:#344054;
+    --text:#f5f5f6; --text-2:#cecfd2; --muted:#94969c;
+    --primary:#4b8bff; --primary-hover:#74a5ff; --primary-soft:#16233f;
+    --danger:#f97066; --danger-soft:#3a1714;
+    --success:#47cd89; --success-soft:#0d2b1d;
+    --warning:#fdb022; --warning-soft:#33240b;
+    --shadow-lg:0 24px 48px -12px rgba(0,0,0,.6);
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{font-family:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.45;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+svg{flex:none}
+
+/* ---------- layout ---------- */
+.app{display:grid;grid-template-columns:252px minmax(0,1fr);height:100vh}
+.sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:20px 12px 16px;gap:2px;overflow:auto}
+.brand{display:flex;gap:12px;align-items:center;padding:0 8px 20px}
+.logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,var(--primary),#7c3aed);color:#fff;display:grid;place-items:center;box-shadow:var(--shadow-sm)}
+.brand strong{display:block;font-size:15px;letter-spacing:-.01em}
+.brand small{color:var(--muted);font-size:12px}
+.nav-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:12px 10px 6px}
+.nav-item{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:var(--text-2);padding:9px 10px;border-radius:8px;cursor:pointer;text-align:left;transition:background .12s}
+.nav-item:hover{background:var(--hover)}
+.nav-item.active{background:var(--primary-soft);color:var(--primary);font-weight:600}
+.nav-item .count{margin-left:auto;font-size:12px;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:0 8px;font-variant-numeric:tabular-nums;font-weight:500}
+.nav-item.active .count{color:var(--primary);border-color:transparent;background:var(--surface)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.spacer{flex:1}
+.side-foot{border-top:1px solid var(--border);padding-top:10px;margin-top:10px}
+
+main{display:flex;flex-direction:column;gap:16px;padding:24px 28px 20px;min-width:0;overflow:hidden}
+.topbar{display:flex;align-items:flex-end;gap:16px}
+.topbar h1{font-size:24px;letter-spacing:-.02em;margin:0;font-weight:650}
+.topbar p{margin:2px 0 0;color:var(--muted)}
+.topbar .actions{margin-left:auto;display:flex;gap:8px}
+
+/* ---------- controles ---------- */
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600;white-space:nowrap;box-shadow:var(--shadow-sm);transition:background .12s,border-color .12s}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.primary:hover{background:var(--primary-hover);border-color:var(--primary-hover)}
+.btn.danger{color:var(--danger)}
+.btn.danger:hover{background:var(--danger-soft)}
+.btn.solid-danger{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn.ghost{border-color:transparent;box-shadow:none;background:none}
+.btn.ghost:hover{background:var(--hover)}
+.btn:disabled{opacity:.5;cursor:default}
+.icon-btn{border:0;background:none;width:34px;height:34px;border-radius:8px;display:grid;place-items:center;cursor:pointer;color:var(--muted)}
+.icon-btn:hover{background:var(--hover);color:var(--text)}
+.input,select.input,textarea.input{border:1px solid var(--border-strong);background:var(--surface);border-radius:8px;padding:8px 11px;outline:none;transition:border-color .12s,box-shadow .12s;min-width:0}
+.input:focus{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 20%,transparent)}
+textarea.input{width:100%;resize:vertical}
+.search{position:relative;flex:1;min-width:220px;max-width:420px}
+.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.search .input{width:100%;padding-left:36px}
+.filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.filters label{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+
+/* ---------- cards ---------- */
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow-sm)}
+.card .label{font-size:12.5px;color:var(--muted);font-weight:500;display:flex;align-items:center;gap:6px}
+.card .value{font-size:22px;font-weight:650;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- tabela ---------- */
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm);display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden}
+.panel-head{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.bulk{display:flex;gap:10px;align-items:center;padding:10px 14px;background:var(--primary-soft);border-bottom:1px solid var(--border);color:var(--primary);font-weight:600;flex-wrap:wrap}
+.bulk[hidden]{display:none}
+.bulk .input{padding:5px 8px;color:var(--text)}
+.table-wrap{overflow:auto;flex:1}
+table.grid{width:100%;border-collapse:separate;border-spacing:0}
+table.grid th{position:sticky;top:0;z-index:1;background:var(--surface-2);text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--border);white-space:nowrap;user-select:none}
+table.grid th.sortable{cursor:pointer}
+table.grid th.sortable:hover{color:var(--text)}
+table.grid th .arrow{opacity:.9;margin-left:4px}
+table.grid td{padding:11px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+table.grid tbody tr{cursor:pointer;transition:background .08s}
+table.grid tbody tr:hover{background:var(--hover)}
+table.grid tbody tr.sel{background:var(--primary-soft)}
+table.grid .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.col-check{width:40px}
+.strong{font-weight:600}
+.sub{color:var(--muted);font-size:12.5px}
+.ellipsis{max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:pointer;margin:0;vertical-align:middle}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:2px 10px 2px 8px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);border:1px solid color-mix(in srgb,var(--c) 25%,transparent)}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c)}
+.tag{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:6px;background:var(--surface-2);border:1px solid var(--border);color:var(--text-2)}
+.tagchip{display:inline-flex;align-items:center;gap:3px;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:600;line-height:18px;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);border:1px solid color-mix(in srgb,var(--c) 24%,transparent)}
+@media (prefers-color-scheme:dark){.tagchip,.pill{color:color-mix(in srgb,var(--c) 65%,#fff)}}
+.tagchip.lg{font-size:13px;padding:3px 6px 3px 10px}
+.tagchip .rm{border:0;background:none;color:inherit;cursor:pointer;padding:0 3px;opacity:.55;font-size:15px;line-height:1}
+.tagchip .rm:hover{opacity:1}
+.tags{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.aviso{background:var(--warning-soft);color:var(--warning);border:1px solid color-mix(in srgb,var(--warning) 30%,transparent);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:8px}
+.pix{display:flex;gap:12px;align-items:center;margin-top:8px;padding:10px 12px;border:1px solid color-mix(in srgb,#0d9488 35%,var(--border));background:color-mix(in srgb,#0d9488 8%,transparent);border-radius:10px}
+.pix .chave{word-break:break-all}
+.panel[hidden],.cards[hidden]{display:none}
+.copiar{border:0;background:none;color:var(--muted);cursor:pointer;padding:3px;margin-left:4px;border-radius:5px;line-height:0;vertical-align:-3px;opacity:.6}
+.copiar:hover{opacity:1;background:var(--hover);color:var(--text)}
+.opcao{border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);border-radius:8px;padding:5px 11px;font-size:13px;font-weight:600;cursor:pointer}
+.opcao:hover{background:var(--hover)}
+.opcao[aria-pressed=true]{background:var(--primary);border-color:var(--primary);color:#fff}
+.opcao:disabled{cursor:default;opacity:.7}
+.nav-empty{font-size:12.5px;color:var(--muted);padding:2px 10px 6px}
+.hash{width:14px;text-align:center;font-weight:700;color:var(--c)}
+.has-note{color:var(--muted);margin-left:6px;vertical-align:-2px}
+
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:48px 24px;gap:10px;color:var(--muted);flex:1}
+.empty h3{margin:4px 0 0;color:var(--text);font-size:17px}
+.dropzone{border:2px dashed var(--border-strong);border-radius:16px;padding:40px 56px;display:flex;flex-direction:column;align-items:center;gap:10px;cursor:pointer;transition:border-color .15s,background .15s;max-width:520px}
+.dropzone:hover{border-color:var(--primary);background:var(--primary-soft)}
+.dropzone .circle{width:56px;height:56px;border-radius:50%;background:var(--primary-soft);color:var(--primary);display:grid;place-items:center}
+
+/* ---------- drawer ---------- */
+.backdrop{position:fixed;inset:0;background:rgba(16,24,40,.35);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+.backdrop.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(640px,100vw);background:var(--surface);box-shadow:var(--shadow-lg);transform:translateX(102%);transition:transform .25s cubic-bezier(.2,.8,.2,1);z-index:21;display:flex;flex-direction:column}
+.drawer.open{transform:none}
+.drawer-head{display:flex;gap:12px;align-items:flex-start;padding:20px 24px 16px;border-bottom:1px solid var(--border)}
+.drawer-head h2{margin:2px 0;font-size:19px;letter-spacing:-.01em}
+.eyebrow{font-size:12px;font-weight:600;color:var(--primary);text-transform:uppercase;letter-spacing:.05em}
+.drawer-body{overflow:auto;padding:20px 24px;display:flex;flex-direction:column;gap:22px;flex:1}
+.drawer-foot{display:flex;gap:8px;padding:14px 24px;border-top:1px solid var(--border);background:var(--surface-2)}
+.hero{display:flex;gap:16px;align-items:stretch;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px}
+.hero .big{font-size:26px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.hero .field{margin-left:auto;min-width:200px}
+.lbl{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+section h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px;font-weight:650}
+dl.info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px;margin:0}
+dl.info dt{font-size:12px;color:var(--muted)}
+dl.info dd{margin:1px 0 0;font-weight:500;word-break:break-word}
+dl.info .wide{grid-column:1/-1}
+.chave{font-family:Consolas,"Cascadia Mono",monospace;font-size:13px;letter-spacing:.02em}
+table.mini{width:100%;border-collapse:collapse;font-size:13px}
+table.mini th{text-align:left;font-size:11.5px;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--border);white-space:nowrap}
+table.mini td{padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+table.mini .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.box{border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.pre{white-space:pre-wrap;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:13px;color:var(--text-2);margin:0}
+.timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.timeline li{display:flex;gap:10px;font-size:13px}
+.timeline li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--border-strong);margin-top:6px;flex:none}
+.timeline time{color:var(--muted);display:block;font-size:12px}
+.row-right{display:flex;justify-content:flex-end;margin-top:8px}
+
+/* ---------- modal ---------- */
+.modal-bg{position:fixed;inset:0;background:rgba(16,24,40,.45);display:none;align-items:center;justify-content:center;z-index:40;padding:24px}
+.modal-bg.open{display:flex}
+.modal{background:var(--surface);border-radius:16px;box-shadow:var(--shadow-lg);width:min(640px,100%);max-height:calc(100vh - 48px);display:flex;flex-direction:column;animation:pop .18s ease-out}
+.modal.small{width:min(440px,100%)}
+@keyframes pop{from{transform:scale(.97);opacity:0}}
+.modal-head{padding:20px 24px 8px;display:flex;gap:12px;align-items:flex-start}
+.modal-head h2{margin:0;font-size:18px}
+.modal-head p{margin:4px 0 0;color:var(--muted)}
+.modal-body{padding:12px 24px;overflow:auto}
+.modal-foot{padding:14px 24px 20px;display:flex;justify-content:flex-end;gap:8px}
+.summary{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-weight:600;font-size:13px}
+.chip.ok{background:var(--success-soft);color:var(--success)}
+.chip.dup{background:var(--warning-soft);color:var(--warning)}
+.chip.err{background:var(--danger-soft);color:var(--danger)}
+.results{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.result{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.result.dup{border-color:color-mix(in srgb,var(--warning) 40%,var(--border));background:var(--warning-soft)}
+.result.err{border-color:color-mix(in srgb,var(--danger) 35%,var(--border));background:var(--danger-soft)}
+.result .ico{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;color:#fff}
+.result.ok .ico{background:var(--success)}
+.result.dup .ico{background:var(--warning)}
+.result.err .ico{background:var(--danger)}
+.result .body{flex:1;min-width:0}
+.result .file{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status-row{display:grid;grid-template-columns:auto 40px 1fr auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)}
+.status-row input[type=color]{width:36px;height:34px;border:1px solid var(--border-strong);border-radius:8px;padding:2px;background:var(--surface);cursor:pointer}
+.mover{display:flex;flex-direction:column}
+.mover button{border:0;background:none;cursor:pointer;color:var(--muted);height:16px;line-height:1;padding:0 4px}
+.mover button:hover{color:var(--text)}
+.radio{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);white-space:nowrap;cursor:pointer}
+
+/* ---------- dashboard ---------- */
+.dash{display:flex;flex-direction:column;gap:12px;overflow:auto;flex:1;min-height:0;padding-bottom:4px}
+.dash>*{flex:none}
+.dash .card .sub{margin-top:2px}
+.dash .cards{grid-template-columns:repeat(5,minmax(0,1fr))}
+.dash-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dash-grid .card{padding:16px 18px;min-width:0}
+.dash-grid h3{margin:0;font-size:14.5px;font-weight:650}
+.dash-grid h3+.sub{margin:1px 0 12px}
+.barra{display:grid;grid-template-columns:minmax(0,160px) minmax(0,1fr) minmax(88px,auto);gap:12px;align-items:center;width:100%;border:0;background:none;padding:6px 8px;margin:0 -8px;width:calc(100% + 16px);border-radius:8px;text-align:left}
+button.barra{cursor:pointer}
+button.barra:hover{background:var(--hover)}
+.barra .nome{display:flex;align-items:center;gap:8px;min-width:0}
+.barra .nome span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barra .trilho{height:14px}
+.barra .fill{height:100%;min-width:2px;background:var(--c,var(--primary));border-radius:0 4px 4px 0}
+.barra .val{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.barra .val .sub{font-weight:400}
+.colunas{display:flex;gap:4px;height:210px}
+.coluna{flex:1;min-width:0;border:0;background:none;padding:4px 2px;border-radius:8px;display:flex;flex-direction:column;cursor:pointer}
+.coluna:hover{background:var(--hover)}
+.coluna .area{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-bottom:1px solid var(--border-strong);min-height:0}
+.coluna .fill{width:100%;max-width:24px;min-height:2px;background:var(--primary);border-radius:4px 4px 0 0}
+.coluna .topo{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;margin-bottom:4px}
+.coluna .mes{font-size:12px;color:var(--muted);text-align:center;padding-top:6px;white-space:nowrap}
+.venc{max-height:260px;overflow:auto}
+.venc tbody tr{cursor:pointer}
+.venc tbody tr:hover{background:var(--hover)}
+.dica{position:fixed;z-index:70;pointer-events:none;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:8px;box-shadow:var(--shadow-lg);padding:7px 10px;font-size:12.5px;white-space:pre-line;max-width:300px}
+
+/* ---------- toasts / overlay ---------- */
+#toasts{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:60;align-items:center}
+.toast{background:#101828;color:#fff;padding:10px 16px;border-radius:10px;box-shadow:var(--shadow-lg);display:flex;gap:10px;align-items:center;animation:pop .2s ease-out;max-width:560px}
+.toast.err{background:var(--danger)}
+.drop-overlay{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:color-mix(in srgb,var(--primary) 18%,transparent);backdrop-filter:blur(2px);pointer-events:none}
+.drop-overlay.show{display:flex}
+.drop-overlay div{background:var(--surface);border:2px dashed var(--primary);border-radius:20px;padding:40px 64px;font-size:18px;font-weight:650;color:var(--primary);display:flex;flex-direction:column;align-items:center;gap:12px;box-shadow:var(--shadow-lg)}
+.spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+@media (max-width:1100px){.dash .cards{grid-template-columns:repeat(2,minmax(0,1fr))}.dash .cards .card:first-child{grid-column:1/-1}.dash-grid{grid-template-columns:minmax(0,1fr)}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.app{grid-template-columns:1fr}.sidebar{display:none}main{padding:16px}}
+
+/* ---------- mesma estética do site Contas a pagar ---------- */
+:root{--shadow-sm:none}
+.app{grid-template-columns:230px minmax(0,1fr);padding-left:20px}
+.sidebar{margin:24px 0 20px;border:1px solid var(--border);border-radius:12px;padding:10px}
+.brand{flex-direction:column;align-items:flex-start;gap:6px;padding:4px 8px 12px;margin-bottom:6px;border-bottom:1px solid var(--border)}
+.brand strong{font-size:15px}
+.logo{width:auto;height:auto;border-radius:0;background:none;box-shadow:none;display:inline-flex;align-items:center}
+.logo img{height:34px;width:auto;max-width:100%;display:block}
+.logo .logo-claro{mix-blend-mode:multiply}
+.logo .logo-escuro{display:none;mix-blend-mode:lighten}
+@media (prefers-color-scheme:dark){.logo .logo-claro{display:none}.logo .logo-escuro{display:block}}
+.sidebar .nav-item>svg,.topbar .btn>svg{display:none}
+.nav-item{padding:8px 10px;font-weight:600;transition:none}
+.nav-label{text-transform:none;letter-spacing:0;font-size:12px;padding:10px 10px 4px;border-top:1px solid var(--border);margin-top:6px}
+.topbar h1{font-weight:700}
+.card .value{font-size:21px}
+.pill{border:0}
+.btn,.input{transition:none}
+.input:focus{box-shadow:none}
+.modal{border-radius:14px}
+.toast.err{background:#b42318}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+/* site Contas a pagar dentro do programa */
+.site{flex:1;min-height:0;margin:-24px -28px -20px}
+.site iframe{width:100%;height:100%;border:0;display:block;background:var(--bg)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="logo"><img class="logo-claro" src="/static/logo-claro.jpeg" alt="Fitthos Agroscience"><img class="logo-escuro" src="/static/logo-escuro.jpeg" alt="Fitthos Agroscience"></span>
+      <div><strong>Controle de NF</strong><small>Notas fiscais de terceiros</small></div>
+    </div>
+    <button class="nav-item" id="nav-dash">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M8 17v-5M13 17V7M18 17v-8"/></svg>
+      Dashboard
+    </button>
+    <button class="nav-item" id="nav-forn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M15 9h2a2 2 0 0 1 2 2v10M9 7h2M9 11h2M9 15h2"/></svg>
+      Fornecedores
+    </button>
+    <button class="nav-item" id="nav-contas">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>
+      Notas para o site
+    </button>
+    <button class="nav-item" id="nav-site" title="O site Contas a pagar, aqui dentro do programa">Site Contas a pagar</button>
+    <div class="nav-label">Status</div>
+    <nav id="nav"></nav>
+    <div class="nav-label">Tags</div>
+    <nav id="nav-tags"></nav>
+    <div class="spacer"></div>
+    <div class="side-foot">
+      <button class="nav-item" id="btn-gerenciar-tags">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.6a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/></svg>
+        Gerenciar tags
+      </button>
+      <button class="nav-item" id="btn-gerenciar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Gerenciar status
+      </button>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div>
+        <h1 id="titulo">Todas as notas</h1>
+        <p id="subtitulo">Arraste arquivos XML ou ZIP para qualquer lugar da janela para importar.</p>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="btn-importar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+          Importar XML
+        </button>
+        <input type="file" id="arquivo" multiple accept=".xml,.zip" hidden>
+      </div>
+    </header>
+
+    <section class="dash" id="painel-dash" hidden>
+      <div class="filters">
+        <select class="input" id="dash-periodo" aria-label="Período">
+          <option value="tudo">Todo o período</option>
+          <option value="mes">Este mês</option>
+          <option value="mes-passado">Mês passado</option>
+          <option value="3meses">Últimos 3 meses</option>
+          <option value="ano">Este ano</option>
+          <option value="datas" hidden>Datas escolhidas</option>
+        </select>
+        <label>Emissão de <input type="date" class="input" id="dash-de"></label>
+        <label>até <input type="date" class="input" id="dash-ate"></label>
+      </div>
+      <div id="dash-corpo" style="display:contents"></div>
+    </section>
+
+    <section class="cards" id="cards"></section>
+
+    <section class="panel" id="painel-forn" hidden>
+      <div class="panel-head">
+        <div class="search">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <input class="input" id="busca-forn" placeholder="Buscar por nome, CNPJ, cidade ou telefone…">
+        </div>
+        <span class="sub" id="forn-qtd"></span>
+      </div>
+      <div class="table-wrap" id="forn-wrap"></div>
+    </section>
+
+    <section class="panel" id="painel-contas" hidden>
+      <div class="panel-head">
+        <div class="search">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <input class="input" id="cp-busca" placeholder="Buscar por fornecedor, CNPJ ou número da nota…">
+        </div>
+        <div class="filters">
+          <select class="input" id="cp-mes" aria-label="Mês de emissão"></select>
+          <select class="input" id="cp-situacao" aria-label="Situação">
+            <option value="vai">Vão para o site</option>
+            <option value="fora">Fora da lista</option>
+          </select>
+          <span class="sub" id="cp-total"></span>
+        </div>
+        <button class="btn" id="cp-exportar" style="margin-left:auto" title="Gera o arquivo para importar no site pelo navegador">Salvar arquivo</button>
+        <button class="btn primary" id="cp-enviar" title="Manda as notas direto para o site; lá só entram as que ainda não estão">Enviar para o site</button>
+      </div>
+      <div class="sub" style="padding:12px 20px">O pagamento é controlado no site. Escolha o mês e clique em “Enviar para o site”: só entram as notas que ele ainda não tem.</div>
+      <div class="bulk" id="cp-bulk" hidden>
+        <span id="cp-bulk-qtd"></span>
+        <button class="btn sm" id="cp-retirar">Retirar da lista</button>
+        <button class="btn sm primary" id="cp-incluir">Incluir na lista</button>
+        <button class="btn sm ghost" id="cp-limpar" style="margin-left:auto">Limpar seleção</button>
+      </div>
+      <div class="table-wrap" id="cp-wrap"></div>
+    </section>
+    <section class="site" id="painel-site" hidden><iframe id="site-frame" title="Site Contas a pagar"></iframe></section>
+    <section class="panel" id="painel-notas">
+      <div class="panel-head">
+        <div class="search">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <input class="input" id="busca" placeholder="Buscar por número, fornecedor, CNPJ, chave ou observação…">
+        </div>
+        <div class="filters">
+          <label>Emissão de <input type="date" class="input" id="f-de"></label>
+          <label>até <input type="date" class="input" id="f-ate"></label>
+          <select class="input" id="f-tipo">
+            <option value="">Entrada e saída</option>
+            <option value="Entrada">Entrada</option>
+            <option value="Saída">Saída</option>
+          </select>
+          <select class="input" id="f-pag">
+            <option value="">Qualquer pagamento</option>
+            <option value="PIX">PIX</option>
+            <option value="Boleto">Boleto</option>
+            <option value="Cartão">Cartão</option>
+            <option value="Transferência">Transferência / depósito</option>
+            <option value="Dinheiro">Dinheiro</option>
+            <option value="Cheque">Cheque</option>
+            <option value="Sem pagamento">Sem pagamento</option>
+            <option value="Outros">Outros</option>
+            <option value="nenhuma">Não identificado</option>
+          </select>
+          <button class="btn ghost sm" id="btn-limpar" hidden>Limpar filtros</button>
+        </div>
+      </div>
+      <div class="bulk" id="bulk" hidden>
+        <span id="bulk-qtd"></span>
+        <span style="opacity:.5">|</span>
+        Mover para
+        <select class="input" id="bulk-status"></select>
+        <button class="btn sm primary" id="bulk-aplicar">Aplicar</button>
+        <span style="opacity:.5">|</span>
+        <input class="input" id="bulk-tag" list="lista-tags" placeholder="Tag…" style="width:130px">
+        <button class="btn sm" id="bulk-tag-add" title="Adicionar esta tag às notas selecionadas">+ Tag</button>
+        <button class="btn sm" id="bulk-tag-rem" title="Remover esta tag das notas selecionadas">− Tag</button>
+        <span style="opacity:.5">|</span>
+        <button class="btn sm" id="bulk-danfe">Gerar DANFEs</button>
+        <button class="btn sm danger" id="bulk-excluir">Excluir</button>
+        <button class="btn sm ghost" id="bulk-limpar" style="margin-left:auto">Limpar seleção</button>
+      </div>
+      <div class="table-wrap" id="table-wrap"></div>
+    </section>
+  </main>
+</div>
+
+<div class="backdrop" id="backdrop"></div>
+<aside class="drawer" id="drawer" aria-label="Detalhes da nota"></aside>
+<div class="modal-bg" id="modal-bg"><div class="modal" id="modal"></div></div>
+<div class="drop-overlay" id="drop-overlay"><div>
+  <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+  Solte os arquivos para importar
+</div></div>
+<div id="toasts"></div>
+<datalist id="lista-tags"></datalist>
+
+<script>
+// ------------------------------------------------------------------ utilidades
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl = v => (v || 0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+const numero = (v, casas = 2) => (v || 0).toLocaleString('pt-BR', {minimumFractionDigits: casas, maximumFractionDigits: Math.max(casas, 4)});
+const fmtDoc = d => {
+  d = (d || '').replace(/\D/g, '');
+  if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+  if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+  return d;
+};
+const fmtData = s => { const m = (s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : (s || '—'); };
+const fmtDataHora = s => { const m = (s || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}` : fmtData(s); };
+const fmtChave = c => (c || '').replace(/(\d{4})(?=\d)/g, '$1 ');
+const pill = (nome, cor) => `<span class="pill" style="--c:${esc(cor)}">${esc(nome)}</span>`;
+const tagChip = (t, removivel = false) => t ? `<span class="tagchip ${removivel ? 'lg' : ''}" style="--c:${esc(t.cor)}">${esc(t.nome)}${
+  removivel ? `<button class="rm" data-remover-tag="${t.id}" title="Remover tag">×</button>` : ''}</span>` : '';
+const CORES_PAG = {'PIX': '#0d9488', 'Boleto': '#9333ea', 'Cartão': '#ea580c', 'Transferência': '#0284c7', 'Dinheiro': '#16a34a', 'Sem pagamento': '#94a3b8'};
+const pagChips = (forma, origem) => (forma || '').split(' + ').filter(Boolean).map(f =>
+  `<span class="tagchip" style="--c:${CORES_PAG[f] || '#64748b'}" ${origem === 'texto'
+    ? 'title="Provável: identificado pelo texto das informações complementares"' : 'title="Informado no campo de pagamento da NF-e"'}>${esc(f)}${origem === 'texto' ? ' ?' : ''}</span>`).join('');
+const FORMAS_REAIS = ['PIX', 'Boleto', 'Cartão', 'Transferência', 'Dinheiro', 'Cheque', 'Sem pagamento', 'Outros'];
+// Na lista: mostra o pagamento real (✓) e, se for diferente, o que a nota informa embaixo.
+const pagCelula = n => {
+  if (!n.pagamento_real) return `<div class="tags">${pagChips(n.forma_pagamento, n.forma_origem) || '<span class="sub">—</span>'}</div>`;
+  const chips = n.pagamento_real.split(' + ').map(f =>
+    `<span class="tagchip" style="--c:${CORES_PAG[f] || '#64748b'}" title="Pagamento real, definido por você">✓ ${esc(f)}</span>`).join('');
+  const difere = n.forma_pagamento && n.forma_pagamento.split(' + ').sort().join() !== n.pagamento_real.split(' + ').sort().join();
+  return `<div class="tags">${chips}</div>${difere ? `<div class="sub">Na nota: ${esc(n.forma_pagamento)}</div>` : ''}`;
+};
+const tagsDaNota = n => (n.tag_ids || '').split(',').filter(Boolean).map(id => state.tags.find(t => t.id === +id)).filter(Boolean)
+  .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+const ICON = {
+  copiar: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+  check: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  alert: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 8v5M12 17h.01"/></svg>',
+  x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  note: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+  pdf: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6M9 11h2"/></svg>',
+  upload: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>',
+};
+
+const btnCopiar = num => `<button class="copiar" data-copiar="${esc(num)}" title="Copiar número da nota" aria-label="Copiar número da nota">${ICON.copiar}</button>`;
+async function copiarNumero(num) {
+  try { await navigator.clipboard.writeText(num); }
+  catch {
+    const ta = document.createElement('textarea');
+    ta.value = num;
+    ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    if (!ok) return toast('Não foi possível copiar.', 'err');
+  }
+  toast(`Número ${esc(num)} copiado.`);
+}
+// Na fase de captura, para o clique no botão não abrir a nota.
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-copiar]');
+  if (!b) return;
+  e.stopPropagation();
+  copiarNumero(b.dataset.copiar);
+}, true);
+
+async function api(url, opts = {}) {
+  if (opts.json !== undefined) {
+    opts.body = JSON.stringify(opts.json);
+    opts.headers = {'Content-Type': 'application/json'};
+    delete opts.json;
+  }
+  const r = await fetch(url, opts);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
+  return j;
+}
+
+function toast(msg, tipo = '', duracao = 3200) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + tipo;
+  el.innerHTML = msg;
+  $('#toasts').appendChild(el);
+  if (duracao) setTimeout(() => el.remove(), duracao);
+  return el;
+}
+const falha = e => toast(esc(e.message || e), 'err', 5000);
+
+// ------------------------------------------------------------------ estado
+const state = {
+  status: [], tags: [], total: 0, notas: [],
+  filtro: {status: '', tag: '', q: '', de: '', ate: '', tipo: '', pag: ''},
+  sel: new Set(),
+  ordem: {col: 'emissao', dir: -1},
+  aberta: null,
+  visao: 'notas',
+  fornecedores: [],
+  ordemForn: {col: 'nome', dir: 1},
+  contas: [],
+  selContas: new Set(),
+};
+
+async function carregarStatus() {
+  const r = await api('/api/status');
+  state.status = r.status;
+  state.total = r.total;
+  renderNav();
+}
+
+async function carregarNotas() {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(state.filtro)) if (v) p.set(k, v);
+  const r = await api('/api/notas?' + p);
+  state.notas = r.notas;
+  const ids = new Set(state.notas.map(n => n.id));
+  state.sel = new Set([...state.sel].filter(id => ids.has(id)));
+  renderCabecalho();
+  renderCards();
+  renderTabela();
+}
+
+async function carregarTags() {
+  state.tags = (await api('/api/tags')).tags;
+  if (state.filtro.tag && !state.tags.some(t => String(t.id) === String(state.filtro.tag))) state.filtro.tag = '';
+  renderNavTags();
+}
+
+const recarregar = () => Promise.all([carregarStatus(), carregarTags()]).then(carregarNotas)
+  .then(() => ({fornecedores: carregarFornecedores, dashboard: carregarDashboard, contas: carregarContas})[state.visao]?.()).catch(falha);
+
+function renderNavTags() {
+  const f = String(state.filtro.tag);
+  $('#nav-tags').innerHTML = state.tags.length
+    ? state.tags.map(t => `
+      <button class="nav-item ${f === String(t.id) && state.visao === 'notas' ? 'active' : ''}" data-tag="${t.id}" title="Clique de novo para tirar o filtro">
+        <span class="hash" style="--c:${esc(t.cor)}">#</span>${esc(t.nome)}<span class="count">${t.qtd}</span>
+      </button>`).join('')
+    : '<div class="nav-empty">Nenhuma tag ainda. Adicione tags pelos detalhes da nota.</div>';
+  $('#lista-tags').innerHTML = state.tags.map(t => `<option value="${esc(t.nome)}">`).join('');
+  renderCabecalho();
+}
+
+// ------------------------------------------------------------------ render
+function renderNav() {
+  const f = state.filtro.status;
+  $('#nav').innerHTML =
+    `<button class="nav-item ${!f && state.visao === 'notas' ? 'active' : ''}" data-status="">
+       <span class="dot" style="--c:var(--muted)"></span>Todas<span class="count">${state.total}</span>
+     </button>` +
+    state.status.map(s => `
+      <button class="nav-item ${String(f) === String(s.id) && state.visao === 'notas' ? 'active' : ''}" data-status="${s.id}">
+        <span class="dot" style="--c:${esc(s.cor)}"></span>${esc(s.nome)}<span class="count">${s.qtd}</span>
+      </button>`).join('');
+  $('#bulk-status').innerHTML = state.status.map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('');
+  renderCabecalho();
+}
+
+function renderCabecalho() {
+  if (state.visao !== 'notas') { $('#titulo').textContent = {dashboard: 'Dashboard', contas: 'Notas para o site', site: 'Site Contas a pagar'}[state.visao] || 'Fornecedores'; return; }
+  const s = state.status.find(x => String(x.id) === String(state.filtro.status));
+  const t = state.tags.find(x => String(x.id) === String(state.filtro.tag));
+  $('#titulo').textContent = (s ? s.nome : 'Todas as notas') + (t ? ` · #${t.nome}` : '');
+  const f = state.filtro;
+  $('#btn-limpar').hidden = !(f.q || f.de || f.ate || f.tipo || f.tag || f.pag);
+}
+
+function renderCards() {
+  const ns = state.notas;
+  const total = ns.reduce((a, n) => a + (n.valor_total || 0), 0);
+  const fornecedores = new Set(ns.map(n => n.emit_doc)).size;
+  const padrao = state.status.find(s => s.padrao);
+  const filtrado = state.filtro.status || state.filtro.tag || state.filtro.pag || state.filtro.q || state.filtro.de || state.filtro.ate || state.filtro.tipo;
+  $('#cards').innerHTML = `
+    <div class="card"><div class="label">Notas ${filtrado ? 'na lista' : 'cadastradas'}</div><div class="value">${ns.length.toLocaleString('pt-BR')}</div></div>
+    <div class="card"><div class="label">Valor total</div><div class="value" title="${brl(total)}">${brl(total)}</div></div>
+    <div class="card"><div class="label">Fornecedores</div><div class="value">${fornecedores.toLocaleString('pt-BR')}</div></div>
+    <div class="card"><div class="label">${padrao ? `<span class="dot" style="--c:${esc(padrao.cor)}"></span> Aguardando (${esc(padrao.nome)})` : 'Aguardando'}</div><div class="value">${padrao ? padrao.qtd : 0}</div></div>`;
+}
+
+const ORDENACAO = {
+  status: n => n.status_ordem,
+  numero: n => parseInt(n.numero) || 0,
+  emissao: n => n.emissao || '',
+  emitente: n => (n.emit_fantasia || n.emit_nome || '').toLowerCase(),
+  valor: n => n.valor_total || 0,
+  importado: n => n.importado_em || '',
+};
+
+function renderTabela() {
+  const wrap = $('#table-wrap');
+  if (!state.notas.length) {
+    const semNada = state.total === 0;
+    wrap.innerHTML = semNada
+      ? `<div class="empty"><div class="dropzone" id="dz">
+           <div class="circle">${ICON.upload}</div>
+           <h3>Nenhuma nota cadastrada ainda</h3>
+           <div>Arraste os arquivos XML (ou ZIP) aqui, ou <strong style="color:var(--primary)">clique para selecionar</strong>.</div>
+         </div></div>`
+      : `<div class="empty"><h3>Nenhuma nota encontrada</h3><div>Tente mudar o status selecionado ou os filtros.</div></div>`;
+    const dz = $('#dz'); if (dz) dz.onclick = () => $('#arquivo').click();
+    renderBulk();
+    return;
+  }
+  const {col, dir} = state.ordem;
+  const chave = ORDENACAO[col];
+  const lista = [...state.notas].sort((a, b) => { const x = chave(a), y = chave(b); return (x < y ? -1 : x > y ? 1 : 0) * dir; });
+  const th = (c, rotulo, cls = '') =>
+    `<th class="sortable ${cls}" data-sort="${c}">${rotulo}${col === c ? `<span class="arrow">${dir > 0 ? '↑' : '↓'}</span>` : ''}</th>`;
+  const todas = lista.every(n => state.sel.has(n.id));
+  wrap.innerHTML = `<table class="grid">
+    <thead><tr>
+      <th class="col-check"><input type="checkbox" id="sel-todas" ${todas ? 'checked' : ''} title="Selecionar todas"></th>
+      ${th('status', 'Status')}
+      ${th('numero', 'Número')}
+      ${th('emissao', 'Emissão')}
+      ${th('emitente', 'Emitente')}
+      <th>Tags</th>
+      <th>Pagamento</th>
+      ${th('valor', 'Valor', 'num')}
+      ${th('importado', 'Importada em')}
+    </tr></thead>
+    <tbody>${lista.map(n => `
+      <tr data-id="${n.id}" class="${state.sel.has(n.id) ? 'sel' : ''}">
+        <td class="col-check"><input type="checkbox" data-check="${n.id}" ${state.sel.has(n.id) ? 'checked' : ''}></td>
+        <td>${pill(n.status_nome, n.status_cor)}</td>
+        <td><div class="strong" style="white-space:nowrap">${esc(n.numero)}${btnCopiar(n.numero)}${n.observacao ? `<span class="has-note" title="${esc(n.observacao)}">${ICON.note}</span>` : ''}</div><div class="sub">Série ${esc(n.serie)}</div></td>
+        <td>${fmtData(n.emissao)}</td>
+        <td><div class="strong ellipsis" style="max-width:220px" title="${esc(n.emit_fantasia || n.emit_nome)}">${esc(n.emit_fantasia || n.emit_nome)}</div><div class="sub">${fmtDoc(n.emit_doc)}${n.emit_uf ? ' · ' + esc(n.emit_uf) : ''}</div></td>
+        <td><div class="tags" style="max-width:240px">${tagsDaNota(n).map(t => tagChip(t)).join('')}</div></td>
+        <td>${pagCelula(n)}</td>
+        <td class="num strong">${brl(n.valor_total)}</td>
+        <td class="sub">${fmtDataHora(n.importado_em)}</td>
+      </tr>`).join('')}
+    </tbody></table>`;
+  renderBulk();
+}
+
+function renderBulk() {
+  const n = state.sel.size;
+  $('#bulk').hidden = n === 0;
+  $('#bulk-qtd').textContent = n === 1 ? '1 nota selecionada' : `${n} notas selecionadas`;
+}
+
+// ------------------------------------------------------------------ eventos da lista
+$('#nav').addEventListener('click', e => {
+  const b = e.target.closest('[data-status]');
+  if (!b) return;
+  mostrarVisao('notas');
+  state.filtro.status = b.dataset.status;
+  state.sel.clear();
+  renderNav();
+  carregarNotas().catch(falha);
+});
+
+$('#nav-tags').addEventListener('click', e => {
+  const b = e.target.closest('[data-tag]');
+  if (!b) return;
+  const jaFiltrada = state.visao === 'notas' && String(state.filtro.tag) === b.dataset.tag;
+  mostrarVisao('notas');
+  state.filtro.tag = jaFiltrada ? '' : b.dataset.tag;
+  state.sel.clear();
+  renderNavTags();
+  carregarNotas().catch(falha);
+});
+
+$('#table-wrap').addEventListener('click', e => {
+  const th = e.target.closest('th[data-sort]');
+  if (th) {
+    const c = th.dataset.sort;
+    state.ordem = {col: c, dir: state.ordem.col === c ? -state.ordem.dir : (c === 'emitente' || c === 'status' ? 1 : -1)};
+    return renderTabela();
+  }
+  if (e.target.id === 'sel-todas') {
+    if (e.target.checked) state.notas.forEach(n => state.sel.add(n.id)); else state.sel.clear();
+    return renderTabela();
+  }
+  const chk = e.target.closest('[data-check]');
+  if (chk) {
+    const id = +chk.dataset.check;
+    chk.checked ? state.sel.add(id) : state.sel.delete(id);
+    chk.closest('tr').classList.toggle('sel', chk.checked);
+    $('#sel-todas').checked = state.notas.every(n => state.sel.has(n.id));
+    return renderBulk();
+  }
+  if (e.target.closest('.col-check')) return;
+  const tr = e.target.closest('tr[data-id]');
+  if (tr) abrirNota(+tr.dataset.id);
+});
+
+let tBusca;
+$('#busca').addEventListener('input', e => {
+  clearTimeout(tBusca);
+  tBusca = setTimeout(() => { state.filtro.q = e.target.value.trim(); carregarNotas().catch(falha); }, 250);
+});
+for (const [id, k] of [['#f-de', 'de'], ['#f-ate', 'ate'], ['#f-tipo', 'tipo'], ['#f-pag', 'pag']])
+  $(id).addEventListener('change', e => { state.filtro[k] = e.target.value; carregarNotas().catch(falha); });
+$('#btn-limpar').onclick = () => {
+  Object.assign(state.filtro, {tag: '', q: '', de: '', ate: '', tipo: '', pag: ''});
+  $('#busca').value = $('#f-de').value = $('#f-ate').value = $('#f-tipo').value = $('#f-pag').value = '';
+  renderNavTags();
+  carregarNotas().catch(falha);
+};
+
+async function tagEmLote(acao) {
+  const tag = $('#bulk-tag').value.trim();
+  if (!tag) { $('#bulk-tag').focus(); return toast('Digite ou escolha uma tag.', 'err'); }
+  try {
+    const r = await api('/api/notas/lote', {method: 'POST', json: {acao, tag, ids: [...state.sel]}});
+    toast(acao === 'tag_adicionar'
+      ? `Tag “${esc(r.tag.nome)}” adicionada a ${r.alteradas} nota(s).`
+      : `Tag “${esc(r.tag.nome)}” removida de ${r.alteradas} nota(s).`);
+    $('#bulk-tag').value = '';
+    recarregar();
+  } catch (e) { falha(e); }
+}
+$('#bulk-tag-add').onclick = () => tagEmLote('tag_adicionar');
+$('#bulk-tag-rem').onclick = () => tagEmLote('tag_remover');
+$('#bulk-tag').onkeydown = e => { if (e.key === 'Enter') tagEmLote('tag_adicionar'); };
+
+$('#bulk-limpar').onclick = () => { state.sel.clear(); renderTabela(); };
+$('#bulk-aplicar').onclick = async () => {
+  const sid = +$('#bulk-status').value;
+  const nome = state.status.find(s => s.id === sid)?.nome;
+  try {
+    const r = await api('/api/notas/lote', {method: 'POST', json: {acao: 'status', ids: [...state.sel], status_id: sid}});
+    toast(`${r.alteradas} nota(s) movida(s) para “${esc(nome)}”.`);
+    state.sel.clear();
+    recarregar();
+  } catch (e) { falha(e); }
+};
+$('#bulk-danfe').onclick = async () => {
+  const n = state.sel.size;
+  const aviso = toast(`<span class="spinner"></span> Gerando ${n} DANFE(s)…`, '', 0);
+  try {
+    const r = await api('/api/notas/lote', {method: 'POST', json: {acao: 'danfe', ids: [...state.sel]}});
+    if (r.gerados) toast(`${r.gerados} DANFE(s) salvo(s) em ${esc(r.pasta)}`, '', 6000);
+    if (r.falhas.length) toast(r.falhas.map(esc).join('<br>'), 'err', 8000);
+  } catch (e) { falha(e); }
+  finally { aviso.remove(); }
+};
+$('#bulk-excluir').onclick = async () => {
+  const n = state.sel.size;
+  if (!await confirmar('Excluir notas', `Tem certeza que deseja excluir ${n} nota(s)? Essa ação não pode ser desfeita.`, 'Excluir')) return;
+  try {
+    await api('/api/notas/lote', {method: 'POST', json: {acao: 'excluir', ids: [...state.sel]}});
+    toast(`${n} nota(s) excluída(s).`);
+    state.sel.clear();
+    recarregar();
+  } catch (e) { falha(e); }
+};
+
+// ------------------------------------------------------------------ detalhes da nota
+const drawer = $('#drawer'), backdrop = $('#backdrop');
+
+async function abrirNota(id) {
+  try {
+    const n = await api('/api/notas/' + id);
+    state.aberta = n;
+    renderDrawer(n);
+    drawer.classList.add('open');
+    backdrop.classList.add('open');
+  } catch (e) { falha(e); }
+}
+function fecharDrawer() { drawer.classList.remove('open'); backdrop.classList.remove('open'); state.aberta = null; }
+backdrop.onclick = fecharDrawer;
+
+function dl(pares) {
+  return pares.filter(p => p[1] !== '' && p[1] != null).map(([k, v, wide]) =>
+    `<div class="${wide ? 'wide' : ''}"><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+}
+
+function renderDrawer(n) {
+  const opcoes = state.status.map(s => `<option value="${s.id}" ${s.id === n.status_id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('');
+  const modelo = n.modelo === '65' ? 'NFC-e' : 'NF-e';
+  const tributos = [['Produtos', n.valor_produtos], ['Frete', n.valor_frete], ['Seguro', n.valor_seguro], ['Desconto', n.valor_desconto],
+    ['Outras despesas', n.valor_outros], ['ICMS', n.valor_icms], ['ICMS ST', n.valor_icms_st], ['IPI', n.valor_ipi], ['PIS', n.valor_pis], ['COFINS', n.valor_cofins]]
+    .filter(([, v]) => v).map(([k, v]) => [k, brl(v)]);
+  drawer.innerHTML = `
+    <div class="drawer-head">
+      <div style="flex:1;min-width:0">
+        <div class="eyebrow">${modelo} nº ${esc(n.numero)}${btnCopiar(n.numero)} · Série ${esc(n.serie)}</div>
+        <h2>${esc(n.emit_fantasia || n.emit_nome)}</h2>
+        <div class="sub">${fmtDoc(n.emit_doc)} · Emitida em ${fmtDataHora(n.emissao)}</div>
+      </div>
+      <button class="icon-btn" id="d-fechar" title="Fechar (Esc)">${ICON.x}</button>
+    </div>
+    <div class="drawer-body">
+      <div class="hero">
+        <div><span class="lbl">Valor total</span><div class="big">${brl(n.valor_total)}</div></div>
+        <div class="field"><label class="lbl" for="d-status">Status</label><select class="input" id="d-status" style="width:100%">${opcoes}</select></div>
+      </div>
+
+      <section>
+        <h3>Pagamento real</h3>
+        <div class="tags" id="d-pag-real" style="gap:6px">${FORMAS_REAIS.map(f =>
+          `<button class="opcao" data-forma="${f}" aria-pressed="${(n.pagamento_real || '').split(' + ').includes(f)}">${f}</button>`).join('')}</div>
+        <div class="sub" style="margin-top:8px">Na nota: ${esc(n.forma_pagamento || 'não informado')}${n.forma_origem === 'texto' ? ' (provável)' : ''}. Pode marcar mais de uma; clique de novo para desmarcar.</div>
+      </section>
+
+      <section>
+        <h3>Tags</h3>
+        <div class="tags" id="d-tags">${n.tags.map(t => tagChip(t, true)).join('') || '<span class="sub">Nenhuma tag nesta nota.</span>'}</div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <input class="input" id="d-tag-nova" list="lista-tags" placeholder="Digite uma tag (nova ou existente) e tecle Enter…" style="flex:1">
+          <button class="btn sm" id="d-tag-add">Adicionar</button>
+        </div>
+      </section>
+
+      <section>
+        <h3>Observação</h3>
+        <textarea class="input" id="d-obs" rows="3" placeholder="Anotações internas sobre esta nota…">${esc(n.observacao)}</textarea>
+        <div class="row-right"><button class="btn sm" id="d-obs-salvar">Salvar observação</button></div>
+      </section>
+
+      <section>
+        <h3>Dados da nota</h3>
+        <dl class="info">${dl([
+          ['Natureza da operação', esc(n.natureza), true],
+          ['Tipo', esc(n.tipo)],
+          ['Situação na SEFAZ', esc(n.situacao_sefaz)],
+          ['Protocolo', esc(n.protocolo)],
+          ['Importada em', fmtDataHora(n.importado_em)],
+          ['Chave de acesso', `<span class="chave">${fmtChave(n.chave)}</span>`, true],
+        ])}</dl>
+      </section>
+
+      <section>
+        <h3>Emitente</h3>
+        <dl class="info">${dl([
+          ['Razão social', esc(n.emit_nome), true],
+          ['CNPJ / CPF', fmtDoc(n.emit_doc)],
+          ['Inscrição estadual', esc(n.emit_ie)],
+          ['Cidade', [n.emit_municipio, n.emit_uf].filter(Boolean).map(esc).join(' / ')],
+        ])}</dl>
+      </section>
+
+      <section>
+        <h3>Destinatário</h3>
+        <dl class="info">${dl([
+          ['Razão social', esc(n.dest_nome), true],
+          ['CNPJ / CPF', fmtDoc(n.dest_doc)],
+          ['Inscrição estadual', esc(n.dest_ie)],
+          ['Cidade', [n.dest_municipio, n.dest_uf].filter(Boolean).map(esc).join(' / ')],
+        ])}</dl>
+      </section>
+
+      ${tributos.length ? `<section><h3>Valores e impostos</h3><dl class="info">${dl(tributos)}</dl></section>` : ''}
+
+      <section>
+        <h3>Itens (${n.itens.length})</h3>
+        <div class="box"><table class="mini">
+          <thead><tr><th>#</th><th>Produto</th><th>NCM</th><th>CFOP</th><th class="num">Qtd</th><th class="num">Unit.</th><th class="num">Total</th></tr></thead>
+          <tbody>${n.itens.map(i => `<tr>
+            <td class="sub">${i.n_item}</td>
+            <td><div>${esc(i.descricao)}</div><div class="sub">Cód. ${esc(i.codigo)}</div></td>
+            <td class="sub">${esc(i.ncm)}</td>
+            <td class="sub">${esc(i.cfop)}</td>
+            <td class="num">${numero(i.quantidade, 0)} ${esc(i.unidade)}</td>
+            <td class="num">${brl(i.valor_unitario)}</td>
+            <td class="num strong">${brl(i.valor_total)}</td></tr>`).join('')}
+          </tbody></table></div>
+      </section>
+
+      <section>
+        <h3>Forma de pagamento informada na nota</h3>
+        <div class="tags" style="margin-bottom:8px">${pagChips(n.forma_pagamento, n.forma_origem) || '<span class="sub">A nota não informa a forma de pagamento.</span>'}</div>
+        ${n.forma_origem === 'texto' ? `<div class="aviso">O campo de pagamento da nota está genérico (${esc(n.pagamentos.map(p => p.descricao).join(', ') || 'vazio')}).
+          A forma acima foi identificada pelo texto das informações complementares, então confira.</div>` : ''}
+        ${n.pagamentos.length && n.forma_origem !== 'texto' ? `<div class="box"><table class="mini">
+          <thead><tr><th>Meio informado na nota</th><th>Condição</th><th class="num">Valor</th></tr></thead>
+          <tbody>${n.pagamentos.map(p => `<tr><td>${esc(p.descricao)} <span class="sub">(cód. ${esc(p.codigo)})</span></td>
+            <td>${esc(p.prazo || '—')}</td><td class="num strong">${brl(p.valor)}</td></tr>`).join('')}</tbody>
+        </table></div>` : ''}
+        ${n.pix_chave ? `<div class="pix">
+          <div style="flex:1;min-width:0"><span class="lbl">Chave PIX encontrada nas informações complementares</span>
+          <span class="chave" id="d-pix">${esc(n.pix_chave)}</span></div>
+          <button class="btn sm" id="d-pix-copiar">Copiar</button></div>` : ''}
+      </section>
+
+      ${n.duplicatas.length ? `<section><h3>Parcelas / duplicatas</h3><div class="box"><table class="mini">
+          <thead><tr><th>Parcela</th><th>Vencimento</th><th class="num">Valor</th></tr></thead>
+          <tbody>${n.duplicatas.map(d => `<tr><td>${esc(d.numero)}</td><td>${fmtData(d.vencimento)}</td><td class="num strong">${brl(d.valor)}</td></tr>`).join('')}</tbody>
+        </table></div></section>` : ''}
+
+      ${n.info_complementar ? `<section><h3>Informações complementares</h3><p class="pre">${esc(n.info_complementar)}</p></section>` : ''}
+
+      <section>
+        <h3>Histórico</h3>
+        <ul class="timeline">${n.historico.map(h => `<li><div>${esc(h.descricao)}<time>${fmtDataHora(h.data)}</time></div></li>`).join('')}</ul>
+      </section>
+    </div>
+    <div class="drawer-foot">
+      <button class="btn primary" id="d-danfe">${ICON.pdf} Abrir DANFE</button>
+      <button class="btn" id="d-danfe-salvar">Salvar DANFE</button>
+      <button class="btn" id="d-xml">Salvar XML</button>
+      <button class="btn danger" id="d-excluir" style="margin-left:auto">Excluir nota</button>
+    </div>`;
+
+  $('#d-fechar').onclick = fecharDrawer;
+  if ($('#d-pix-copiar')) $('#d-pix-copiar').onclick = async () => {
+    try { await navigator.clipboard.writeText(n.pix_chave); toast('Chave PIX copiada.'); }
+    catch { const r = document.createRange(); r.selectNodeContents($('#d-pix')); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand('copy'); toast('Chave PIX copiada.'); }
+  };
+  const addTag = async () => {
+    const nome = $('#d-tag-nova').value.trim();
+    if (!nome) return $('#d-tag-nova').focus();
+    try {
+      await api(`/api/notas/${n.id}/tags`, {method: 'POST', json: {nome}});
+      await recarregar();
+      await abrirNota(n.id);
+      $('#d-tag-nova').focus();
+    } catch (err) { falha(err); }
+  };
+  $('#d-tag-add').onclick = addTag;
+  $('#d-tag-nova').onkeydown = e => { if (e.key === 'Enter') addTag(); };
+  $('#d-tags').onclick = async e => {
+    const b = e.target.closest('[data-remover-tag]');
+    if (!b) return;
+    try {
+      await api(`/api/notas/${n.id}/tags/${b.dataset.removerTag}`, {method: 'DELETE'});
+      await recarregar();
+      abrirNota(n.id);
+    } catch (err) { falha(err); }
+  };
+  $('#d-pag-real').onclick = async e => {
+    const b = e.target.closest('[data-forma]');
+    if (!b) return;
+    const f = b.dataset.forma;
+    const atuais = (n.pagamento_real || '').split(' + ').filter(Boolean);
+    // "Sem pagamento" não combina com as outras formas.
+    const novas = atuais.includes(f) ? atuais.filter(x => x !== f)
+      : f === 'Sem pagamento' ? [f] : [...atuais.filter(x => x !== 'Sem pagamento'), f];
+    const botoes = document.querySelectorAll('#d-pag-real button');
+    botoes.forEach(x => x.disabled = true);
+    try {
+      await api('/api/notas/' + n.id, {method: 'PUT', json: {pagamento_real: novas}});
+      toast(novas.length ? 'Pagamento real salvo.' : 'Pagamento real removido.');
+      await recarregar();
+      if (state.aberta?.id === n.id) await abrirNota(n.id);
+    } catch (err) { falha(err); botoes.forEach(x => x.disabled = false); }
+  };
+  $('#d-status').onchange = async e => {
+    try {
+      await api('/api/notas/' + n.id, {method: 'PUT', json: {status_id: +e.target.value}});
+      toast('Status atualizado.');
+      await recarregar();
+      abrirNota(n.id);
+    } catch (err) { falha(err); }
+  };
+  $('#d-obs-salvar').onclick = async () => {
+    try {
+      await api('/api/notas/' + n.id, {method: 'PUT', json: {observacao: $('#d-obs').value}});
+      toast('Observação salva.');
+      await recarregar();
+      abrirNota(n.id);
+    } catch (err) { falha(err); }
+  };
+  const danfe = async (acao, botao) => {
+    const texto = botao.innerHTML;
+    botao.disabled = true;
+    botao.innerHTML = '<span class="spinner" style="border-color:rgba(127,127,127,.35);border-top-color:currentColor"></span> Gerando…';
+    try {
+      const r = await api(`/api/notas/${n.id}/danfe`, {method: 'POST', json: {acao}});
+      if (acao === 'salvar') toast('DANFE salvo em ' + esc(r.caminho), '', 5000);
+    } catch (err) { falha(err); }
+    finally { botao.disabled = false; botao.innerHTML = texto; }
+  };
+  $('#d-danfe').onclick = e => danfe('abrir', e.currentTarget);
+  $('#d-danfe-salvar').onclick = e => danfe('salvar', e.currentTarget);
+  $('#d-xml').onclick = async () => {
+    try {
+      const r = await api(`/api/notas/${n.id}/salvar-xml`, {method: 'POST'});
+      toast('XML salvo em ' + esc(r.caminho), '', 5000);
+    } catch (err) { falha(err); }
+  };
+  $('#d-excluir').onclick = async () => {
+    if (!await confirmar('Excluir nota', `Excluir a nota nº ${esc(n.numero)} de ${esc(n.emit_fantasia || n.emit_nome)}? Essa ação não pode ser desfeita.`, 'Excluir')) return;
+    try {
+      await api('/api/notas/' + n.id, {method: 'DELETE'});
+      toast('Nota excluída.');
+      fecharDrawer();
+      recarregar();
+    } catch (err) { falha(err); }
+  };
+}
+
+// ------------------------------------------------------------------ fornecedores
+const fmtFone = s => {
+  const d = (s || '').replace(/\D/g, '').replace(/^0+/, '').replace(/^55(?=\d{10,11}$)/, '').replace(/^0+/, '');
+  return d.length === 10 || d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : (s || '');
+};
+const fmtCep = s => (s || '').replace(/^(\d{5})(\d{3})$/, '$1-$2');
+const semAcento = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const nomeForn = f => f.emit_fantasia || f.emit_nome || 'Sem nome';
+const cidadeForn = f => [f.emit_municipio, f.emit_uf].filter(Boolean).join(' / ');
+const ORDEM_FORN = {
+  nome: f => semAcento(nomeForn(f)),
+  cidade: f => semAcento(cidadeForn(f)),
+  qtd: f => f.qtd,
+  ultima: f => f.ultima || '',
+  total: f => f.total,
+  acerto: f => f.conferidas ? f.certas / f.conferidas : null,
+};
+const pctAcerto = f => Math.round(100 * f.certas / f.conferidas) + '%';
+const textoAcerto = f => `${f.certas} de ${f.conferidas} conferida${f.conferidas === 1 ? '' : 's'}`;
+
+function mostrarVisao(v) {
+  state.visao = v;
+  $('#painel-forn').hidden = v !== 'fornecedores';
+  $('#painel-dash').hidden = v !== 'dashboard';
+  $('#painel-contas').hidden = v !== 'contas';
+  $('#painel-site').hidden = v !== 'site';
+  $('.topbar').hidden = v === 'site';
+  $('#nav-site').classList.toggle('active', v === 'site');
+  $('#painel-notas').hidden = $('#cards').hidden = v !== 'notas';
+  $('#nav-forn').classList.toggle('active', v === 'fornecedores');
+  $('#nav-dash').classList.toggle('active', v === 'dashboard');
+  $('#nav-contas').classList.toggle('active', v === 'contas');
+  renderNav();
+  renderNavTags();
+}
+
+async function carregarFornecedores() {
+  state.fornecedores = (await api('/api/fornecedores')).fornecedores;
+  renderFornecedores();
+}
+
+function renderFornecedores() {
+  const q = semAcento($('#busca-forn').value.trim());
+  // Só compara números quando a busca é um número (CNPJ, telefone), com ou sem pontuação.
+  const digitos = /^[\d\s.\/()+-]+$/.test(q) ? q.replace(/\D/g, '') : '';
+  const {col, dir} = state.ordemForn;
+  const valor = ORDEM_FORN[col];
+  const lista = state.fornecedores.filter(f => !q
+      || semAcento([f.emit_nome, f.emit_fantasia, cidadeForn(f)].join(' ')).includes(q)
+      || (digitos && [f.emit_doc, f.emit_fone].some(x => (x || '').replace(/\D/g, '').includes(digitos))))
+    .sort((a, b) => {
+      const x = valor(a), y = valor(b);
+      if (x === null || y === null) return (x === null) - (y === null); // sem avaliação fica sempre no fim
+      return (x < y ? -1 : x > y ? 1 : 0) * dir;
+    });
+  $('#forn-qtd').textContent = lista.length === 1 ? '1 fornecedor' : `${lista.length} fornecedores`;
+  if (!lista.length) {
+    $('#forn-wrap').innerHTML = `<div class="empty"><h3>Nenhum fornecedor encontrado</h3><div>${
+      state.fornecedores.length ? 'Tente mudar a busca.' : 'Os fornecedores aparecem aqui quando você importa notas.'}</div></div>`;
+    return;
+  }
+  const th = (c, rotulo, cls = '') =>
+    `<th class="sortable ${cls}" data-sort="${c}">${rotulo}${col === c ? `<span class="arrow">${dir > 0 ? '↑' : '↓'}</span>` : ''}</th>`;
+  $('#forn-wrap').innerHTML = `<table class="grid">
+    <thead><tr>${th('nome', 'Fornecedor')}<th>CNPJ / CPF</th>${th('cidade', 'Cidade')}<th>Telefone</th>
+      ${th('acerto', 'Acerto pgto.', 'num')}${th('qtd', 'Notas', 'num')}${th('ultima', 'Última nota')}${th('total', 'Total', 'num')}</tr></thead>
+    <tbody>${lista.map(f => `
+      <tr data-forn="${esc(f.chave)}">
+        <td><div class="strong ellipsis" style="max-width:230px" title="${esc(nomeForn(f))}">${esc(nomeForn(f))}</div>${f.emit_fantasia && f.emit_fantasia !== f.emit_nome ? `<div class="sub ellipsis" style="max-width:230px" title="${esc(f.emit_nome)}">${esc(f.emit_nome)}</div>` : ''}</td>
+        <td style="white-space:nowrap">${fmtDoc(f.emit_doc) || '—'}</td>
+        <td>${esc(cidadeForn(f)) || '—'}</td>
+        <td style="white-space:nowrap">${esc(fmtFone(f.emit_fone)) || '—'}</td>
+        <td class="num">${f.conferidas ? `<div class="strong">${pctAcerto(f)}</div><div class="sub">${textoAcerto(f)}</div>`
+          : '<span class="sub" title="Marque o Pagamento real nas notas deste fornecedor para calcular">—</span>'}</td>
+        <td class="num">${f.qtd}</td>
+        <td>${fmtData(f.ultima)}</td>
+        <td class="num strong">${brl(f.total)}</td>
+      </tr>`).join('')}</tbody></table>`;
+}
+
+async function abrirFornecedor(chave) {
+  const f = state.fornecedores.find(x => x.chave === chave);
+  if (!f) return;
+  try {
+    const {notas} = await api('/api/notas?' + new URLSearchParams({fornecedor: chave}));
+    state.aberta = null;
+    drawer.innerHTML = `
+      <div class="drawer-head">
+        <div style="flex:1;min-width:0">
+          <div class="eyebrow">Fornecedor</div>
+          <h2>${esc(nomeForn(f))}</h2>
+          <div class="sub">${fmtDoc(f.emit_doc)}</div>
+        </div>
+        <button class="icon-btn" id="d-fechar" title="Fechar (Esc)">${ICON.x}</button>
+      </div>
+      <div class="drawer-body">
+        <div class="hero">
+          <div><span class="lbl">Total em notas</span><div class="big">${brl(f.total)}</div></div>
+          <div style="margin-left:auto;text-align:right"><span class="lbl">Notas</span><div class="big">${f.qtd}</div></div>
+        </div>
+        <section><h3>Dados do fornecedor</h3><dl class="info">${dl([
+          ['Razão social', esc(f.emit_nome), true],
+          ['Nome fantasia', esc(f.emit_fantasia), true],
+          ['CNPJ / CPF', fmtDoc(f.emit_doc)],
+          ['Inscrição estadual', esc(f.emit_ie)],
+          ['Telefone', esc(fmtFone(f.emit_fone))],
+          ['CEP', esc(fmtCep(f.emit_cep))],
+          ['Endereço', esc(f.emit_endereco), true],
+          ['Bairro', esc(f.emit_bairro)],
+          ['Cidade', esc(cidadeForn(f))],
+          ['Chave PIX (encontrada nas notas)', f.pix_chave ? `<span class="chave">${esc(f.pix_chave)}</span>` : '', true],
+          ['Forma de pagamento vem certa na nota', f.conferidas ? `${pctAcerto(f)} <span class="sub">(${textoAcerto(f)})</span>`
+            : '<span class="sub">Marque o Pagamento real nas notas para calcular.</span>', true],
+          ['Formas de pagamento', Object.entries(f.pagamentos).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(k)} (${v})`).join(' · '), true],
+        ])}</dl></section>
+        <section><h3>Notas (${notas.length})</h3><div class="box"><table class="mini">
+          <thead><tr><th>Número</th><th>Emissão</th><th>Status</th><th>Pagamento</th><th class="num">Valor</th></tr></thead>
+          <tbody>${notas.map(n => `<tr data-nota="${n.id}" style="cursor:pointer" title="Abrir nota">
+            <td class="strong" style="white-space:nowrap">${esc(n.numero)}${btnCopiar(n.numero)}</td><td>${fmtData(n.emissao)}</td><td>${pill(n.status_nome, n.status_cor)}</td>
+            <td>${pagCelula(n)}</td><td class="num strong">${brl(n.valor_total)}</td></tr>`).join('')}</tbody>
+        </table></div></section>
+      </div>`;
+    $('#d-fechar').onclick = fecharDrawer;
+    drawer.querySelectorAll('[data-nota]').forEach(tr => tr.onclick = () => abrirNota(+tr.dataset.nota));
+    drawer.classList.add('open');
+    backdrop.classList.add('open');
+  } catch (e) { falha(e); }
+}
+
+$('#nav-forn').onclick = () => { mostrarVisao('fornecedores'); carregarFornecedores().catch(falha); };
+$('#busca-forn').oninput = renderFornecedores;
+$('#forn-wrap').onclick = e => {
+  const th = e.target.closest('th[data-sort]');
+  if (th) {
+    const c = th.dataset.sort, o = state.ordemForn;
+    state.ordemForn = {col: c, dir: o.col === c ? -o.dir : (c === 'nome' || c === 'cidade' ? 1 : -1)};
+    return renderFornecedores();
+  }
+  const tr = e.target.closest('tr[data-forn]');
+  if (tr) abrirFornecedor(tr.dataset.forn);
+};
+
+// ------------------------------------------------------------------ dashboard
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const nNotas = q => `${q.toLocaleString('pt-BR')} nota${q === 1 ? '' : 's'}`;
+const brlCurto = v => v >= 1000 ? (v / 1000).toLocaleString('pt-BR', {maximumFractionDigits: v < 10000 ? 1 : 0}) + ' mil' : Math.round(v).toLocaleString('pt-BR');
+const isoLocal = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fimDoMes = mes => isoLocal(new Date(+mes.slice(0, 4), +mes.slice(5, 7), 0));
+let dashPedido = 0;
+
+async function carregarDashboard() {
+  const pedido = ++dashPedido;
+  const p = new URLSearchParams();
+  if ($('#dash-de').value) p.set('de', $('#dash-de').value);
+  if ($('#dash-ate').value) p.set('ate', $('#dash-ate').value);
+  const d = await api('/api/dashboard?' + p);
+  if (pedido === dashPedido) renderDashboard(d); // ignora resposta de um período já trocado
+}
+
+// Últimos 12 meses do intervalo, incluindo os que não têm nota.
+function serieMensal(meses) {
+  if (!meses.length) return [];
+  const porMes = Object.fromEntries(meses.map(m => [m.mes, m]));
+  const serie = [];
+  let [a, m] = meses[meses.length - 1].mes.split('-').map(Number);
+  while (serie.length < 12) {
+    const mes = `${a}-${String(m).padStart(2, '0')}`;
+    if (mes < meses[0].mes) break;
+    serie.unshift(porMes[mes] || {mes, qtd: 0, valor: 0});
+    if (--m === 0) { m = 12; a--; }
+  }
+  return serie;
+}
+
+function barra({nome, cor, medida, max, val, sub, dica, acao}) {
+  const tag = acao ? 'button' : 'div';
+  return `<${tag} class="barra" ${acao || ''} data-dica="${esc(dica)}">
+    <span class="nome">${cor ? `<span class="dot" style="--c:${esc(cor)};flex:none"></span>` : ''}<span>${esc(nome)}</span></span>
+    <span class="trilho"><span class="fill" style="display:block;width:${max ? 100 * medida / max : 0}%;${cor ? `--c:${esc(cor)}` : ''}"></span></span>
+    <span class="val">${val}${sub ? `<div class="sub">${sub}</div>` : ''}</span></${tag}>`;
+}
+
+function renderDashboard(d) {
+  const corpo = $('#dash-corpo'), total = d.total.qtd;
+  const maxDe = (l, k) => Math.max(0, ...l.map(x => x[k]));
+  const pct = q => total ? Math.round(100 * q / total) + '% das notas' : '';
+  const venc = d.vencimentos.reduce((a, v) => a + (v.valor || 0), 0);
+  const u = d.ultima;
+  const cards = `<div class="cards">
+    <div class="card" ${u ? `data-d-nota="${u.id}" style="cursor:pointer" title="Abrir a nota ${esc(u.numero)} de ${esc(u.fornecedor)}"` : ''}><div class="label">Última emissão importada</div><div class="value">${u ? fmtData(u.emissao) : '—'}</div><div class="sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${u ? `NF ${esc(u.numero)} · ${esc(u.fornecedor)}` : 'nenhuma nota importada'}</div></div>
+    <div class="card"><div class="label">Notas</div><div class="value">${total.toLocaleString('pt-BR')}</div><div class="sub">emitidas no período</div></div>
+    <div class="card"><div class="label">Valor total</div><div class="value">${brl(d.total.valor)}</div><div class="sub">média de ${brl(total ? d.total.valor / total : 0)} por nota</div></div>
+    <div class="card"><div class="label">Fornecedores</div><div class="value">${d.total.fornecedores.toLocaleString('pt-BR')}</div><div class="sub">com nota no período</div></div>
+    <div class="card"><div class="label">Vencem em 30 dias</div><div class="value">${brl(venc)}</div><div class="sub">${d.vencimentos.length} parcela${d.vencimentos.length === 1 ? '' : 's'}, qualquer emissão</div></div>
+  </div>`;
+
+  const tags = [...d.tags.map(t => ({...t, acao: `data-d-tag="${t.id}"`})),
+    ...(d.sem_tag.qtd ? [{...d.sem_tag, nome: 'Sem nenhuma tag', cor: '#94a3b8'}] : [])];
+  const porQtd = (lista, acao) => {
+    const max = maxDe(lista, 'qtd');
+    return lista.map(x => barra({nome: x.nome, cor: x.cor, medida: x.qtd, max, val: x.qtd, sub: brl(x.valor),
+      dica: `${x.nome}\n${nNotas(x.qtd)} (${pct(x.qtd)})\n${brl(x.valor)}`, acao: acao ? acao(x) : x.acao})).join('');
+  };
+  const meses = serieMensal(d.meses), maxMes = maxDe(meses, 'valor');
+  const colunas = meses.map(m => {
+    const rotulo = `${MESES[+m.mes.slice(5) - 1]}/${m.mes.slice(2, 4)}`;
+    return `<button class="coluna" data-d-mes="${m.mes}" aria-label="${rotulo}: ${brl(m.valor)}, ${nNotas(m.qtd)}" data-dica="${rotulo}\n${brl(m.valor)}\n${nNotas(m.qtd)}">
+      <span class="area"><span class="topo">${m.qtd ? brlCurto(m.valor) : ''}</span>${m.qtd ? `<span class="fill" style="height:${maxMes ? 85 * m.valor / maxMes : 0}%"></span>` : ''}</span>
+      <span class="mes">${rotulo}</span></button>`;
+  }).join('');
+  const maxForn = maxDe(d.fornecedores, 'valor'), maxPag = maxDe(d.pagamentos, 'qtd');
+  const quadro = (titulo, sub, html, vazio = 'Nenhuma nota neste período.') =>
+    `<div class="card"><h3>${titulo}</h3><div class="sub">${sub}</div>${html || `<div class="sub">${vazio}</div>`}</div>`;
+
+  corpo.innerHTML = cards + `<div class="dash-grid">
+    ${quadro('Notas por status', 'Quantidade e valor em cada etapa', total ? porQtd(d.status, s => `data-d-status="${s.id}"`) : '')}
+    ${quadro('Notas por tag', 'Uma nota pode ter mais de uma tag', porQtd(tags))}
+    ${quadro('Valor por mês de emissão', 'Em reais' + (d.meses.length && meses[0].mes > d.meses[0].mes ? ', últimos 12 meses do período' : ''), colunas && `<div class="colunas">${colunas}</div>`)}
+    ${quadro('Maiores fornecedores', 'Por valor total das notas', d.fornecedores.map(f => barra({nome: f.nome || 'Sem nome', medida: f.valor, max: maxForn,
+      val: brl(f.valor), dica: `${f.nome || 'Sem nome'}\n${brl(f.valor)}\n${nNotas(f.qtd)}`, acao: `data-d-forn="${esc(f.chave)}"`})).join(''))}
+    ${quadro('Formas de pagamento', 'Pagamento real; sem ele, o que a nota informa', d.pagamentos.map(p => barra({nome: p.forma || 'Não identificado', medida: p.qtd, max: maxPag,
+      val: p.qtd, dica: `${p.forma || 'Não identificado'}\n${nNotas(p.qtd)} (${pct(p.qtd)})`, acao: `data-d-pag="${esc(p.forma || 'nenhuma')}"`})).join(''))}
+    ${quadro('Próximos vencimentos', 'Parcelas dos próximos 30 dias, pagas ou não. O pagamento é controlado no site.', d.vencimentos.length && `<div class="venc"><table class="mini">
+      <thead><tr><th>Vence</th><th>Fornecedor</th><th>Nota</th><th class="num">Valor</th></tr></thead>
+      <tbody>${d.vencimentos.map(v => `<tr data-d-nota="${v.nota_id}"><td>${fmtData(v.vencimento)}</td><td>${esc(v.fornecedor)}</td>
+        <td style="white-space:nowrap">${esc(v.numero)}${v.parcela ? ` <span class="sub">parc. ${esc(v.parcela)}</span>` : ''}</td><td class="num strong">${brl(v.valor)}</td></tr>`).join('')}</tbody></table></div>`,
+      'Nenhuma parcela vence nos próximos 30 dias.')}
+  </div>`;
+}
+
+// Abre a lista de notas com o filtro clicado, mantendo o período do dashboard.
+function verNotas(filtro) {
+  state.filtro = {status: '', tag: '', q: '', tipo: '', pag: '', de: $('#dash-de').value, ate: $('#dash-ate').value, ...filtro};
+  for (const [id, k] of [['#busca', 'q'], ['#f-de', 'de'], ['#f-ate', 'ate'], ['#f-tipo', 'tipo'], ['#f-pag', 'pag']]) $(id).value = state.filtro[k];
+  state.sel.clear();
+  mostrarVisao('notas');
+  carregarNotas().catch(falha);
+}
+
+$('#nav-dash').onclick = () => { mostrarVisao('dashboard'); carregarDashboard().catch(falha); };
+$('#dash-periodo').onchange = e => {
+  const h = new Date(), a = h.getFullYear(), m = h.getMonth();
+  const [de, ate] = {
+    tudo: ['', ''],
+    mes: [new Date(a, m, 1), new Date(a, m + 1, 0)],
+    'mes-passado': [new Date(a, m - 1, 1), new Date(a, m, 0)],
+    '3meses': [new Date(a, m - 2, 1), new Date(a, m + 1, 0)],
+    ano: [new Date(a, 0, 1), new Date(a, 11, 31)],
+  }[e.target.value];
+  $('#dash-de').value = de && isoLocal(de);
+  $('#dash-ate').value = ate && isoLocal(ate);
+  carregarDashboard().catch(falha);
+};
+for (const id of ['#dash-de', '#dash-ate']) $(id).onchange = () => {
+  $('#dash-periodo').value = $('#dash-de').value || $('#dash-ate').value ? 'datas' : 'tudo';
+  carregarDashboard().catch(falha);
+};
+$('#dash-corpo').onclick = async e => {
+  const b = e.target.closest('[data-d-status],[data-d-tag],[data-d-mes],[data-d-forn],[data-d-pag],[data-d-nota]');
+  if (!b) return;
+  esconderDica();
+  const {dStatus, dTag, dMes, dForn, dPag, dNota} = b.dataset;
+  if (dNota) return abrirNota(+dNota);
+  if (dForn !== undefined) {
+    try { state.fornecedores = (await api('/api/fornecedores')).fornecedores; await abrirFornecedor(dForn); } catch (err) { falha(err); }
+    return;
+  }
+  if (dMes) {
+    const de = $('#dash-de').value, ate = $('#dash-ate').value, ini = dMes + '-01', fim = fimDoMes(dMes);
+    return verNotas({de: de > ini ? de : ini, ate: ate && ate < fim ? ate : fim});
+  }
+  verNotas(dStatus ? {status: dStatus} : dTag ? {tag: dTag} : {pag: dPag});
+};
+
+const dica = document.createElement('div');
+dica.className = 'dica';
+dica.hidden = true;
+document.body.appendChild(dica);
+function esconderDica() { dica.hidden = true; }
+function mostrarDica(el, x, y) {
+  dica.textContent = el.dataset.dica;
+  dica.hidden = false;
+  dica.style.left = Math.max(8, Math.min(x + 14, innerWidth - dica.offsetWidth - 8)) + 'px';
+  dica.style.top = Math.max(8, Math.min(y + 14, innerHeight - dica.offsetHeight - 8)) + 'px';
+}
+$('#dash-corpo').addEventListener('mousemove', e => {
+  const el = e.target.closest('[data-dica]');
+  el ? mostrarDica(el, e.clientX, e.clientY) : esconderDica();
+});
+$('#dash-corpo').addEventListener('mouseleave', esconderDica);
+$('#dash-corpo').addEventListener('focusin', e => {
+  const el = e.target.closest('[data-dica]');
+  if (el && el.matches(':focus-visible')) { const r = el.getBoundingClientRect(); mostrarDica(el, r.left, r.bottom); }
+});
+$('#dash-corpo').addEventListener('focusout', esconderDica);
+
+// ------------------------------------------------------------------ contas a pagar (exportação para o site)
+const idConta = x => `${x.nota_id}-${x.parcela}`;
+const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const nomeMes = m => `${MESES_LONGOS[+m.slice(5, 7) - 1]}/${m.slice(0, 4)}`;
+
+async function carregarContas() {
+  state.contas = (await api('/api/contas')).contas;
+  const sel = $('#cp-mes'), atual = sel.value;
+  const meses = [...new Set(state.contas.map(x => x.emissao.slice(0, 7)).filter(Boolean))].sort().reverse();
+  sel.innerHTML = '<option value="">Todos os meses</option>' + meses.map(m => `<option value="${m}">${nomeMes(m)}</option>`).join('');
+  sel.value = meses.includes(atual) ? atual : '';
+  renderContas();
+}
+
+function contasVisiveis() {
+  const s = $('#cp-situacao').value, mes = $('#cp-mes').value, q = semAcento($('#cp-busca').value.trim());
+  const digitos = /^[\d\s.\/-]+$/.test(q) ? q.replace(/\D/g, '') : '';
+  return state.contas.filter(x => {
+    if ((s === 'fora') !== !!x.fora || !x.emissao.startsWith(mes)) return false;
+    return !q || semAcento(x.fornecedor).includes(q) || (digitos && (x.numero.includes(digitos) || x.fornecedor_doc.includes(digitos)));
+  });
+}
+
+function renderContas() {
+  const lista = contasVisiveis(), s = $('#cp-situacao').value, mes = $('#cp-mes').value;
+  const visiveis = new Set(lista.map(idConta));
+  state.selContas = new Set([...state.selContas].filter(id => visiveis.has(id)));
+  const soma = lista.reduce((a, x) => a + x.valor, 0), notas = new Set(lista.map(x => x.nota_id)).size;
+  $('#cp-total').textContent = `${notas} nota${notas === 1 ? '' : 's'} · ${lista.length} parcela${lista.length === 1 ? '' : 's'} · ${brl(soma)}`;
+  $('#cp-enviar').textContent = mes ? `Enviar ${nomeMes(mes)} para o site` : 'Enviar todas para o site';
+  $('#cp-wrap').innerHTML = lista.length ? `<table class="grid">
+    <thead><tr><th class="col-check"><input type="checkbox" id="cp-todas" title="Selecionar todas"></th>
+      <th>Emissão</th><th>Fornecedor</th><th>Nota</th><th>Vencimento</th><th>Pagamento</th><th class="num">Valor</th></tr></thead>
+    <tbody>${lista.map(x => {
+      const id = idConta(x);
+      return `<tr data-conta="${id}" class="${state.selContas.has(id) ? 'sel' : ''}">
+        <td class="col-check"><input type="checkbox" data-cp="${id}" ${state.selContas.has(id) ? 'checked' : ''}></td>
+        <td style="white-space:nowrap">${fmtData(x.emissao)}${x.fora ? `<div class="sub">${esc(x.fora)}</div>` : ''}</td>
+        <td><div class="strong ellipsis" style="max-width:280px" title="${esc(x.fornecedor)}">${esc(x.fornecedor)}</div><div class="sub">${fmtDoc(x.fornecedor_doc)}</div></td>
+        <td style="white-space:nowrap"><div class="strong">${esc(x.numero)}${btnCopiar(x.numero)}</div>${x.total_parcelas > 1 ? `<div class="sub">Parcela ${x.parcela} de ${x.total_parcelas}</div>` : ''}</td>
+        <td style="white-space:nowrap">${x.vencimento ? fmtData(x.vencimento) : '<span class="sub">Não informado</span>'}</td>
+        <td><div class="tags">${x.forma.split(' + ').filter(Boolean).map(f => `<span class="tagchip" style="--c:${CORES_PAG[f] || '#64748b'}">${esc(f)}</span>`).join('') || '<span class="sub">—</span>'}</div></td>
+        <td class="num strong">${brl(x.valor)}</td></tr>`;
+    }).join('')}</tbody></table>`
+    : `<div class="empty"><h3>Nenhuma nota aqui</h3><div>Tente outro mês ou mude a busca.</div></div>`;
+  const n = state.selContas.size;
+  if ($('#cp-todas')) $('#cp-todas').checked = n === lista.length;
+  $('#cp-bulk').hidden = !n;
+  $('#cp-bulk-qtd').textContent = n === 1 ? '1 parcela selecionada' : `${n} parcelas selecionadas`;
+  $('#cp-incluir').hidden = s !== 'fora';
+  $('#cp-retirar').hidden = s === 'fora';
+}
+
+async function salvarContas(ids, dados, msg) {
+  try {
+    await api('/api/contas', {method: 'PUT', json: {itens: ids.map(id => id.split('-').map(Number)), ...dados}});
+    toast(msg);
+    state.selContas.clear();
+  } catch (e) { falha(e); }
+  await carregarContas().catch(falha);
+}
+
+$('#nav-contas').onclick = () => { mostrarVisao('contas'); carregarContas().catch(falha); };
+$('#cp-busca').oninput = renderContas;
+$('#cp-mes').onchange = $('#cp-situacao').onchange = () => { state.selContas.clear(); renderContas(); };
+$('#cp-limpar').onclick = () => { state.selContas.clear(); renderContas(); };
+$('#cp-retirar').onclick = () => salvarContas([...state.selContas], {incluir: false}, 'Retirada da lista (todas as parcelas da nota). Ela não vai mais para o site.');
+$('#cp-incluir').onclick = () => salvarContas([...state.selContas], {incluir: true}, 'Incluída: vai para o site na próxima exportação.');
+$('#cp-wrap').addEventListener('change', e => {
+  const d = e.target.dataset;
+  if (e.target.id === 'cp-todas') state.selContas = new Set(e.target.checked ? contasVisiveis().map(idConta) : []);
+  else if (d.cp) e.target.checked ? state.selContas.add(d.cp) : state.selContas.delete(d.cp);
+  renderContas();
+});
+$('#cp-wrap').addEventListener('click', e => {
+  if (e.target.closest('.col-check, input')) return;
+  const tr = e.target.closest('[data-conta]');
+  if (tr) abrirNota(+tr.dataset.conta.split('-')[0]);
+});
+$('#cp-exportar').onclick = async e => {
+  const b = e.currentTarget, mes = $('#cp-mes').value;
+  b.disabled = true;
+  const espera = toast('<span class="spinner"></span> Gerando o arquivo e os DANFEs…', '', 0);
+  try {
+    const r = await api('/api/contas/exportar', {method: 'POST', json: {mes}});
+    espera.remove();
+    toast(`${r.qtd} parcela(s) ${mes ? 'de ' + nomeMes(mes) : 'de todos os meses'} e ${r.danfes} DANFE(s) no arquivo${
+      r.sem_danfe ? ` (${r.sem_danfe} nota(s) sem DANFE: o XML não permitiu gerar)` : ''}. No site, clique em “Importar notas” e escolha:<br>${esc(r.caminho)}`, '', 12000);
+  } catch (err) { falha(err); }
+  finally { b.disabled = false; espera.remove(); }
+};
+
+// ------------------------------------------------------------------ site Contas a pagar aqui dentro
+// Mostra o site publicado (sempre a versão atual) e manda as notas direto para ele, com o login de quem está no site.
+const SITE = 'https://smashfertilizante-dot.github.io/site-contas-a-pagar/';
+const SITE_ORIGEM = new URL(SITE).origin;
+const siteFrame = $('#site-frame');
+function abrirSite() {
+  mostrarVisao('site');
+  if (!siteFrame.src) siteFrame.src = SITE + 'contas.html';
+}
+function carregarNoSite(pagina) {
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error('O site não abriu. Confira a internet e tente de novo.')), 30000);
+    siteFrame.addEventListener('load', () => { clearTimeout(t); res(); }, {once: true});
+    siteFrame.src = SITE + pagina;
+  });
+}
+function mandarAoSite(pacote, progresso) {
+  const id = Math.random().toString(36).slice(2);
+  return new Promise((res, rej) => {
+    let t;
+    const prazo = () => { clearTimeout(t); t = setTimeout(() => { removeEventListener('message', ouvir); rej(new Error('O site não respondeu. Abra “Site Contas a pagar” e confira se entrou com seu usuário.')); }, 90000); };
+    const ouvir = e => {
+      if (e.origin !== SITE_ORIGEM || e.source !== siteFrame.contentWindow || e.data?.tipo !== 'controlenf-resultado' || e.data.id !== id) return;
+      if (e.data.progresso) { progresso(e.data.progresso); prazo(); return; }
+      clearTimeout(t); removeEventListener('message', ouvir);
+      e.data.ok ? res(e.data.msg) : rej(Object.assign(new Error(e.data.msg || 'O site recusou o envio.'), {login: e.data.erro === 'login'}));
+    };
+    addEventListener('message', ouvir);
+    prazo();
+    siteFrame.contentWindow.postMessage({tipo: 'controlenf-importar', id, pacote}, SITE_ORIGEM);
+  });
+}
+$('#nav-site').onclick = abrirSite;
+$('#cp-enviar').onclick = async e => {
+  const b = e.currentTarget, mes = $('#cp-mes').value;
+  b.disabled = true;
+  const espera = toast('<span class="spinner"></span> Preparando as notas e os DANFEs…', '', 0);
+  const progresso = t => { espera.innerHTML = `<span class="spinner"></span> ${esc(t)}`; };
+  try {
+    const r = await api('/api/contas/pacote', {method: 'POST', json: {mes}});
+    progresso('Abrindo o site…');
+    await carregarNoSite('importar.html');
+    progresso(`Enviando ${r.qtd} parcela(s) para o site…`);
+    const msg = await mandarAoSite(r.pacote, progresso);
+    toast(esc(msg) + (r.sem_danfe ? ` (${r.sem_danfe} nota(s) sem DANFE: o XML não permitiu gerar)` : ''), '', 9000);
+  } catch (err) {
+    if (err.login) { abrirSite(); toast('Entre no site com seu usuário e depois clique em “Enviar para o site” de novo.', 'err', 9000); }
+    else falha(err);
+  } finally { b.disabled = false; espera.remove(); }
+};
+// ------------------------------------------------------------------ modal
+const modalBg = $('#modal-bg'), modal = $('#modal');
+let aoFecharModal = null;
+function abrirModal(html, pequeno = false) {
+  modal.className = 'modal' + (pequeno ? ' small' : '');
+  modal.innerHTML = html;
+  modalBg.classList.add('open');
+}
+function fecharModal() {
+  modalBg.classList.remove('open');
+  const f = aoFecharModal; aoFecharModal = null;
+  if (f) f();
+}
+modalBg.addEventListener('mousedown', e => { if (e.target === modalBg) fecharModal(); });
+
+function confirmar(titulo, msg, botao = 'Confirmar') {
+  return new Promise(res => {
+    let ok = false;
+    abrirModal(`
+      <div class="modal-head"><div><h2>${titulo}</h2><p>${msg}</p></div></div>
+      <div class="modal-foot"><button class="btn" data-x>Cancelar</button><button class="btn solid-danger" data-ok>${botao}</button></div>`, true);
+    aoFecharModal = () => res(ok);
+    modal.querySelector('[data-x]').onclick = fecharModal;
+    modal.querySelector('[data-ok]').onclick = () => { ok = true; fecharModal(); };
+  });
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (modalBg.classList.contains('open')) fecharModal();
+  else if (drawer.classList.contains('open')) fecharDrawer();
+});
+
+// ------------------------------------------------------------------ importação
+async function importar(arquivos) {
+  arquivos = [...arquivos].filter(f => /\.(xml|zip)$/i.test(f.name));
+  if (!arquivos.length) return toast('Selecione arquivos .xml ou .zip.', 'err');
+  const fd = new FormData();
+  arquivos.forEach(f => fd.append('arquivos', f));
+  const aviso = toast(`<span class="spinner"></span> Importando ${arquivos.length} arquivo(s)…`, '', 0);
+  try {
+    const r = await api('/api/importar', {method: 'POST', body: fd});
+    mostrarResultado(r.resultados);
+    recarregar();
+  } catch (e) { falha(e); }
+  finally { aviso.remove(); $('#arquivo').value = ''; }
+}
+
+function mostrarResultado(res) {
+  const novas = res.filter(r => r.resultado === 'nova');
+  const dups = res.filter(r => r.resultado === 'duplicada');
+  const errs = res.filter(r => r.resultado === 'erro');
+  const ordem = [...dups, ...errs, ...novas];
+  const item = r => {
+    const n = r.nota;
+    if (r.resultado === 'erro') return `<li class="result err"><div class="ico">${ICON.x}</div><div class="body">
+        <div class="strong">Não foi possível importar</div><div>${esc(r.mensagem)}</div><div class="file">${esc(r.arquivo)}</div></div></li>`;
+    const desc = `NF nº ${esc(n.numero)} · ${esc(n.emit_fantasia || n.emit_nome)} · ${brl(n.valor_total)}`;
+    if (r.resultado === 'duplicada') return `<li class="result dup"><div class="ico">${ICON.alert}</div><div class="body">
+        <div class="strong">Esta nota JÁ ESTAVA cadastrada</div><div>${desc}</div>
+        <div class="sub" style="margin-top:4px">Status atual: ${pill(n.status_nome, n.status_cor)} · importada em ${fmtDataHora(n.importado_em)}</div>
+        <div class="file">${esc(r.arquivo)}</div></div><button class="btn sm" data-ver="${n.id}">Ver nota</button></li>`;
+    return `<li class="result ok"><div class="ico">${ICON.check}</div><div class="body">
+        <div class="strong">Nota nova adicionada em ${pill(n.status_nome, n.status_cor)}</div><div>${desc}</div>
+        <div class="file">${esc(r.arquivo)}</div></div><button class="btn sm" data-ver="${n.id}">Ver nota</button></li>`;
+  };
+  const titulo = dups.length && !novas.length && !errs.length
+    ? (dups.length === 1 ? 'Nota já cadastrada' : 'Notas já cadastradas')
+    : 'Resultado da importação';
+  abrirModal(`
+    <div class="modal-head"><div style="flex:1"><h2>${titulo}</h2><p>${res.length} arquivo(s) processado(s)</p></div>
+      <button class="icon-btn" data-x>${ICON.x}</button></div>
+    <div class="modal-body">
+      <div class="summary">
+        ${novas.length ? `<span class="chip ok">${novas.length} nova(s)</span>` : ''}
+        ${dups.length ? `<span class="chip dup">${dups.length} já cadastrada(s)</span>` : ''}
+        ${errs.length ? `<span class="chip err">${errs.length} com erro</span>` : ''}
+      </div>
+      <ul class="results">${ordem.map(item).join('')}</ul>
+    </div>
+    <div class="modal-foot"><button class="btn primary" data-x>Fechar</button></div>`);
+  modal.querySelectorAll('[data-x]').forEach(b => b.onclick = fecharModal);
+  modal.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => { fecharModal(); abrirNota(+b.dataset.ver); });
+}
+
+$('#btn-importar').onclick = () => $('#arquivo').click();
+$('#arquivo').onchange = e => importar(e.target.files);
+
+let arrasto = 0;
+const temArquivos = e => [...(e.dataTransfer?.types || [])].includes('Files');
+window.addEventListener('dragenter', e => { if (!temArquivos(e)) return; e.preventDefault(); arrasto++; $('#drop-overlay').classList.add('show'); });
+window.addEventListener('dragleave', e => { if (!temArquivos(e)) return; if (--arrasto <= 0) { arrasto = 0; $('#drop-overlay').classList.remove('show'); } });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  arrasto = 0;
+  $('#drop-overlay').classList.remove('show');
+  if (e.dataTransfer?.files?.length) importar(e.dataTransfer.files);
+});
+
+// ------------------------------------------------------------------ gerenciar status
+function abrirGerenciarStatus() {
+  const linhas = state.status.map((s, i) => `
+    <div class="status-row" data-id="${s.id}">
+      <div class="mover">
+        <button title="Subir" data-mover="-1" ${i === 0 ? 'disabled style="visibility:hidden"' : ''}>▲</button>
+        <button title="Descer" data-mover="1" ${i === state.status.length - 1 ? 'disabled style="visibility:hidden"' : ''}>▼</button>
+      </div>
+      <input type="color" value="${esc(s.cor)}" data-cor>
+      <input class="input" value="${esc(s.nome)}" data-nome>
+      <label class="radio" title="Notas novas entram neste status"><input type="radio" name="padrao" ${s.padrao ? 'checked' : ''} data-padrao> Entrada</label>
+      <button class="icon-btn" title="Excluir" data-del>${ICON.x}</button>
+    </div>`).join('');
+  abrirModal(`
+    <div class="modal-head"><div style="flex:1"><h2>Gerenciar status</h2>
+      <p>Organize as etapas das suas notas. O status marcado como <b>Entrada</b> recebe as notas recém-importadas.</p></div>
+      <button class="icon-btn" data-x>${ICON.x}</button></div>
+    <div class="modal-body">
+      ${linhas}
+      <div class="status-row" style="border:0">
+        <span></span>
+        <input type="color" value="#7c3aed" id="novo-cor">
+        <input class="input" id="novo-nome" placeholder="Novo status (ex.: Lançada no sistema)">
+        <span></span>
+        <button class="btn sm primary" id="novo-add">Adicionar</button>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="btn primary" data-x>Concluído</button></div>`);
+  modal.querySelectorAll('[data-x]').forEach(b => b.onclick = fecharModal);
+
+  const atualizar = async (id, dados) => {
+    try { await api('/api/status/' + id, {method: 'PUT', json: dados}); await recarregar(); abrirGerenciarStatus(); }
+    catch (e) { falha(e); abrirGerenciarStatus(); }
+  };
+  modal.querySelectorAll('.status-row[data-id]').forEach(row => {
+    const id = row.dataset.id;
+    row.querySelector('[data-nome]').onchange = e => e.target.value.trim() && atualizar(id, {nome: e.target.value.trim()});
+    row.querySelector('[data-cor]').onchange = e => atualizar(id, {cor: e.target.value});
+    row.querySelector('[data-padrao]').onchange = () => atualizar(id, {padrao: true});
+    row.querySelectorAll('[data-mover]').forEach(b => b.onclick = () => atualizar(id, {mover: +b.dataset.mover}));
+    row.querySelector('[data-del]').onclick = async () => {
+      try { await api('/api/status/' + id, {method: 'DELETE'}); await recarregar(); abrirGerenciarStatus(); }
+      catch (e) { falha(e); }
+    };
+  });
+  const add = async () => {
+    const nome = $('#novo-nome').value.trim();
+    if (!nome) return $('#novo-nome').focus();
+    try { await api('/api/status', {method: 'POST', json: {nome, cor: $('#novo-cor').value}}); await recarregar(); abrirGerenciarStatus(); }
+    catch (e) { falha(e); }
+  };
+  $('#novo-add').onclick = add;
+  $('#novo-nome').onkeydown = e => { if (e.key === 'Enter') add(); };
+}
+$('#btn-gerenciar').onclick = abrirGerenciarStatus;
+
+// ------------------------------------------------------------------ gerenciar tags
+function abrirGerenciarTags() {
+  const linhas = state.tags.map(t => `
+    <div class="status-row" data-id="${t.id}" style="grid-template-columns:40px 1fr auto auto">
+      <input type="color" value="${esc(t.cor)}" data-cor>
+      <input class="input" value="${esc(t.nome)}" data-nome>
+      <span class="sub" style="white-space:nowrap">${t.qtd} nota(s)</span>
+      <button class="icon-btn" title="Excluir tag" data-del>${ICON.x}</button>
+    </div>`).join('');
+  abrirModal(`
+    <div class="modal-head"><div style="flex:1"><h2>Gerenciar tags</h2>
+      <p>Renomeie, troque a cor ou exclua tags. Para criar uma tag, digite o nome dela nos detalhes de uma nota.</p></div>
+      <button class="icon-btn" data-x>${ICON.x}</button></div>
+    <div class="modal-body">${linhas || '<p class="sub">Nenhuma tag criada ainda.</p>'}</div>
+    <div class="modal-foot"><button class="btn primary" data-x>Concluído</button></div>`);
+  modal.querySelectorAll('[data-x]').forEach(b => b.onclick = fecharModal);
+  modal.querySelectorAll('.status-row[data-id]').forEach(row => {
+    const id = row.dataset.id;
+    const t = state.tags.find(x => String(x.id) === id);
+    const salvar = async dados => {
+      try { await api('/api/tags/' + id, {method: 'PUT', json: dados}); await recarregar(); }
+      catch (e) { falha(e); }
+      abrirGerenciarTags();
+    };
+    row.querySelector('[data-nome]').onchange = e => e.target.value.trim() && salvar({nome: e.target.value.trim()});
+    row.querySelector('[data-cor]').onchange = e => salvar({cor: e.target.value});
+    row.querySelector('[data-del]').onclick = async () => {
+      if (t.qtd && !await confirmar('Excluir tag', `A tag “${esc(t.nome)}” será removida de ${t.qtd} nota(s). As notas não serão excluídas.`, 'Excluir tag'))
+        return abrirGerenciarTags();
+      try { await api('/api/tags/' + id, {method: 'DELETE'}); await recarregar(); }
+      catch (e) { falha(e); }
+      abrirGerenciarTags();
+    };
+  });
+}
+$('#btn-gerenciar-tags').onclick = abrirGerenciarTags;
+
+// ------------------------------------------------------------------ início
+setInterval(() => fetch('/api/ping').catch(() => {}), 10000);
+fetch('/api/ping').catch(() => {});
+recarregar();
+</script>
+</body>
+</html>

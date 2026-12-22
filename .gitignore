@@ -1,0 +1,14 @@
+# Dados da empresa: nunca vão para o GitHub
+dados/
+*.db
+*.log
+
+# Ambiente e arquivos gerados
+.venv/
+__pycache__/
+*.pyc
+saida/
+instalador/.build-venv/
+*.exe
+*.spec
+*.zip
