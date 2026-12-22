@@ -811,11 +811,19 @@ def main():
         _abrir_no_navegador(url)
         return
     try:
+        # Identidade própria na barra de tarefas: mostra a logo da Fitthos, e não o ícone do Python.
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Fitthos.ControleNF")
+    except Exception:
+        pass
+    try:
         import webview
         webview.create_window("Controle de Notas Fiscais", url, width=1400, height=880, min_size=(1000, 640))
         # Guarda o login do site (aberto dentro do programa) entre uma abertura e outra.
+        icone = os.path.join(BASE, "static", "controlenf.ico")
         webview.start(gui="edgechromium", private_mode=False,
-                      storage_path=os.path.join(db.PASTA_DADOS, "navegador"))
+                      storage_path=os.path.join(db.PASTA_DADOS, "navegador"),
+                      icon=icone if os.path.isfile(icone) else None)
     except Exception:
         logging.exception("Não foi possível abrir a janela própria; usando o navegador.")
         _abrir_no_navegador(url)
