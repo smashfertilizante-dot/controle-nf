@@ -322,6 +322,7 @@ button.barra:hover{background:var(--hover)}
         <p id="subtitulo">Arraste arquivos XML ou ZIP para qualquer lugar da janela para importar.</p>
       </div>
       <div class="actions">
+        <button class="btn" id="btn-sync-site" title="Traz do site Contas a pagar a data e a forma de pagamento e os comprovantes">Atualizar pagamentos</button>
         <button class="btn primary" id="btn-importar">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
           Importar XML
@@ -412,6 +413,13 @@ button.barra:hover{background:var(--hover)}
             <option value="Outros">Outros</option>
             <option value="nenhuma">Não identificado</option>
           </select>
+          <select class="input" id="f-site" title="Situação no site Contas a pagar">
+            <option value="">Qualquer situação no site</option>
+            <option value="sem_comprovante">Paga sem comprovante</option>
+            <option value="paga">Paga</option>
+            <option value="aberta">Em aberto</option>
+            <option value="fora">Não está no site</option>
+          </select>
           <button class="btn ghost sm" id="btn-limpar" hidden>Limpar filtros</button>
         </div>
       </div>
@@ -467,12 +475,21 @@ const CORES_PAG = {'PIX': '#0d9488', 'Boleto': '#9333ea', 'Cartão': '#ea580c', 
 const pagChips = (forma, origem) => (forma || '').split(' + ').filter(Boolean).map(f =>
   `<span class="tagchip" style="--c:${CORES_PAG[f] || '#64748b'}" ${origem === 'texto'
     ? 'title="Provável: identificado pelo texto das informações complementares"' : 'title="Informado no campo de pagamento da NF-e"'}>${esc(f)}${origem === 'texto' ? ' ?' : ''}</span>`).join('');
-const FORMAS_REAIS = ['PIX', 'Boleto', 'Cartão', 'Transferência', 'Dinheiro', 'Cheque', 'Sem pagamento', 'Outros'];
+const FORMAS_REAIS = ['PIX', 'Boleto', 'Cartão', 'Transferência', 'Dinheiro', 'Cheque', 'Débito automático', 'Sem pagamento', 'Outros'];
+const dataCurta = s => s ? fmtData(s).slice(0, 5) : '';
+// Situação da nota no site Contas a pagar (paga, parte paga, em aberto) e falta de comprovante.
+const siteResumo = n => {
+  if (!n.site_total) return '';
+  const paga = n.site_pagas === n.site_total;
+  const texto = paga ? `Paga ${dataCurta(n.site_pago_em)}` : n.site_pagas ? `Pagas ${n.site_pagas} de ${n.site_total}` : 'Em aberto';
+  return `<div class="sub">${texto}</div>${n.site_sem_comprovante
+    ? '<div class="tags"><span class="tagchip" style="--c:#dc2626" title="Paga no site, sem comprovante anexado">⚠ sem comprovante</span></div>' : ''}`;
+};
 // Na lista: mostra o pagamento real (✓) e, se for diferente, o que a nota informa embaixo.
 const pagCelula = n => {
   if (!n.pagamento_real) return `<div class="tags">${pagChips(n.forma_pagamento, n.forma_origem) || '<span class="sub">—</span>'}</div>`;
   const chips = n.pagamento_real.split(' + ').map(f =>
-    `<span class="tagchip" style="--c:${CORES_PAG[f] || '#64748b'}" title="Pagamento real, definido por você">✓ ${esc(f)}</span>`).join('');
+    `<span class="tagchip" style="--c:${CORES_PAG[f] || '#64748b'}" title="Pagamento real (do site ou marcado por você)">✓ ${esc(f)}</span>`).join('');
   const difere = n.forma_pagamento && n.forma_pagamento.split(' + ').sort().join() !== n.pagamento_real.split(' + ').sort().join();
   return `<div class="tags">${chips}</div>${difere ? `<div class="sub">Na nota: ${esc(n.forma_pagamento)}</div>` : ''}`;
 };
@@ -536,7 +553,7 @@ const falha = e => toast(esc(e.message || e), 'err', 5000);
 // ------------------------------------------------------------------ estado
 const state = {
   status: [], tags: [], total: 0, notas: [],
-  filtro: {status: '', tag: '', q: '', de: '', ate: '', tipo: '', pag: ''},
+  filtro: {status: '', tag: '', q: '', de: '', ate: '', tipo: '', pag: '', site: ''},
   sel: new Set(),
   ordem: {col: 'emissao', dir: -1},
   aberta: null,
@@ -608,7 +625,7 @@ function renderCabecalho() {
   const t = state.tags.find(x => String(x.id) === String(state.filtro.tag));
   $('#titulo').textContent = (s ? s.nome : 'Todas as notas') + (t ? ` · #${t.nome}` : '');
   const f = state.filtro;
-  $('#btn-limpar').hidden = !(f.q || f.de || f.ate || f.tipo || f.tag || f.pag);
+  $('#btn-limpar').hidden = !(f.q || f.de || f.ate || f.tipo || f.tag || f.pag || f.site);
 }
 
 function renderCards() {
@@ -616,7 +633,7 @@ function renderCards() {
   const total = ns.reduce((a, n) => a + (n.valor_total || 0), 0);
   const fornecedores = new Set(ns.map(n => n.emit_doc)).size;
   const padrao = state.status.find(s => s.padrao);
-  const filtrado = state.filtro.status || state.filtro.tag || state.filtro.pag || state.filtro.q || state.filtro.de || state.filtro.ate || state.filtro.tipo;
+  const filtrado = state.filtro.status || state.filtro.tag || state.filtro.pag || state.filtro.site || state.filtro.q || state.filtro.de || state.filtro.ate || state.filtro.tipo;
   $('#cards').innerHTML = `
     <div class="card"><div class="label">Notas ${filtrado ? 'na lista' : 'cadastradas'}</div><div class="value">${ns.length.toLocaleString('pt-BR')}</div></div>
     <div class="card"><div class="label">Valor total</div><div class="value" title="${brl(total)}">${brl(total)}</div></div>
@@ -674,7 +691,7 @@ function renderTabela() {
         <td>${fmtData(n.emissao)}</td>
         <td><div class="strong ellipsis" style="max-width:220px" title="${esc(n.emit_fantasia || n.emit_nome)}">${esc(n.emit_fantasia || n.emit_nome)}</div><div class="sub">${fmtDoc(n.emit_doc)}${n.emit_uf ? ' · ' + esc(n.emit_uf) : ''}</div></td>
         <td><div class="tags" style="max-width:240px">${tagsDaNota(n).map(t => tagChip(t)).join('')}</div></td>
-        <td>${pagCelula(n)}</td>
+        <td>${pagCelula(n)}${siteResumo(n)}</td>
         <td class="num strong">${brl(n.valor_total)}</td>
         <td class="sub">${fmtDataHora(n.importado_em)}</td>
       </tr>`).join('')}
@@ -739,11 +756,11 @@ $('#busca').addEventListener('input', e => {
   clearTimeout(tBusca);
   tBusca = setTimeout(() => { state.filtro.q = e.target.value.trim(); carregarNotas().catch(falha); }, 250);
 });
-for (const [id, k] of [['#f-de', 'de'], ['#f-ate', 'ate'], ['#f-tipo', 'tipo'], ['#f-pag', 'pag']])
+for (const [id, k] of [['#f-de', 'de'], ['#f-ate', 'ate'], ['#f-tipo', 'tipo'], ['#f-pag', 'pag'], ['#f-site', 'site']])
   $(id).addEventListener('change', e => { state.filtro[k] = e.target.value; carregarNotas().catch(falha); });
 $('#btn-limpar').onclick = () => {
-  Object.assign(state.filtro, {tag: '', q: '', de: '', ate: '', tipo: '', pag: ''});
-  $('#busca').value = $('#f-de').value = $('#f-ate').value = $('#f-tipo').value = $('#f-pag').value = '';
+  Object.assign(state.filtro, {tag: '', q: '', de: '', ate: '', tipo: '', pag: '', site: ''});
+  $('#busca').value = $('#f-de').value = $('#f-ate').value = $('#f-tipo').value = $('#f-pag').value = $('#f-site').value = '';
   renderNavTags();
   carregarNotas().catch(falha);
 };
@@ -842,6 +859,11 @@ function renderDrawer(n) {
         <div class="tags" id="d-pag-real" style="gap:6px">${FORMAS_REAIS.map(f =>
           `<button class="opcao" data-forma="${f}" aria-pressed="${(n.pagamento_real || '').split(' + ').includes(f)}">${f}</button>`).join('')}</div>
         <div class="sub" style="margin-top:8px">Na nota: ${esc(n.forma_pagamento || 'não informado')}${n.forma_origem === 'texto' ? ' (provável)' : ''}. Pode marcar mais de uma; clique de novo para desmarcar.</div>
+      </section>
+
+      <section>
+        <h3>Contas a pagar (site)</h3>
+        ${siteSecao(n)}
       </section>
 
       <section>
@@ -994,6 +1016,7 @@ function renderDrawer(n) {
       abrirNota(n.id);
     } catch (err) { falha(err); }
   };
+  ligarSiteSecao(n);
   $('#d-obs-salvar').onclick = async () => {
     try {
       await api('/api/notas/' + n.id, {method: 'PUT', json: {observacao: $('#d-obs').value}});
@@ -1052,6 +1075,7 @@ const pctAcerto = f => Math.round(100 * f.certas / f.conferidas) + '%';
 const textoAcerto = f => `${f.certas} de ${f.conferidas} conferida${f.conferidas === 1 ? '' : 's'}`;
 
 function mostrarVisao(v) {
+  if (state.visao === 'site' && v !== 'site') sincronizarSite();
   state.visao = v;
   $('#painel-forn').hidden = v !== 'fornecedores';
   $('#painel-dash').hidden = v !== 'dashboard';
@@ -1150,7 +1174,7 @@ async function abrirFornecedor(chave) {
           <thead><tr><th>Número</th><th>Emissão</th><th>Status</th><th>Pagamento</th><th class="num">Valor</th></tr></thead>
           <tbody>${notas.map(n => `<tr data-nota="${n.id}" style="cursor:pointer" title="Abrir nota">
             <td class="strong" style="white-space:nowrap">${esc(n.numero)}${btnCopiar(n.numero)}</td><td>${fmtData(n.emissao)}</td><td>${pill(n.status_nome, n.status_cor)}</td>
-            <td>${pagCelula(n)}</td><td class="num strong">${brl(n.valor_total)}</td></tr>`).join('')}</tbody>
+            <td>${pagCelula(n)}${siteResumo(n)}</td><td class="num strong">${brl(n.valor_total)}</td></tr>`).join('')}</tbody>
         </table></div></section>
       </div>`;
     $('#d-fechar').onclick = fecharDrawer;
@@ -1263,8 +1287,8 @@ function renderDashboard(d) {
 
 // Abre a lista de notas com o filtro clicado, mantendo o período do dashboard.
 function verNotas(filtro) {
-  state.filtro = {status: '', tag: '', q: '', tipo: '', pag: '', de: $('#dash-de').value, ate: $('#dash-ate').value, ...filtro};
-  for (const [id, k] of [['#busca', 'q'], ['#f-de', 'de'], ['#f-ate', 'ate'], ['#f-tipo', 'tipo'], ['#f-pag', 'pag']]) $(id).value = state.filtro[k];
+  state.filtro = {status: '', tag: '', q: '', tipo: '', pag: '', site: '', de: $('#dash-de').value, ate: $('#dash-ate').value, ...filtro};
+  for (const [id, k] of [['#busca', 'q'], ['#f-de', 'de'], ['#f-ate', 'ate'], ['#f-tipo', 'tipo'], ['#f-pag', 'pag'], ['#f-site', 'site']]) $(id).value = state.filtro[k];
   state.sel.clear();
   mostrarVisao('notas');
   carregarNotas().catch(falha);
@@ -1426,7 +1450,8 @@ const SITE_ORIGEM = new URL(SITE).origin;
 const siteFrame = $('#site-frame');
 function abrirSite() {
   mostrarVisao('site');
-  if (!siteFrame.src) siteFrame.src = SITE + 'contas.html';
+  if (!siteFrame.src || siteFrame.dataset.fundo) siteFrame.src = SITE + 'contas.html';
+  delete siteFrame.dataset.fundo;
 }
 function carregarNoSite(pagina) {
   return new Promise((res, rej) => {
@@ -1452,6 +1477,90 @@ function mandarAoSite(pacote, progresso) {
   });
 }
 $('#nav-site').onclick = abrirSite;
+
+// ------------------------------------------------------------------ pagamentos e comprovantes (site)
+// Um pedido ao site. Primeiro espera a página responder; só então manda o pedido, uma única vez.
+// Em segundo plano abre a tela de Lembretes: as outras pulam sozinhas para ela na primeira vez e o pedido se perderia.
+// Se mesmo assim a página trocar no meio, as consultas são refeitas; o envio de arquivo nunca é repetido.
+async function pedirAoSite(tipo, dados = {}) {
+  if (!siteFrame.src) { siteFrame.dataset.fundo = '1'; siteFrame.src = SITE + 'lembretes.html'; }
+  const enviar = (acao, extra, prazo) => new Promise((res, rej) => {
+    const id = Math.random().toString(36).slice(2);
+    const fim = () => { clearTimeout(t); removeEventListener('message', ouvir); siteFrame.removeEventListener('load', trocou); };
+    const trocou = () => { fim(); rej(Object.assign(new Error('A página do site mudou durante o pedido. Confira no site e tente de novo.'), {trocou: true})); };
+    const ouvir = e => {
+      if (e.origin !== SITE_ORIGEM || e.source !== siteFrame.contentWindow || e.data?.tipo !== 'controlenf-resposta' || e.data.id !== id) return;
+      fim();
+      e.data.ok ? res(e.data) : rej(Object.assign(new Error(e.data.msg || 'O site recusou o pedido.'), {login: e.data.erro === 'login'}));
+    };
+    const t = setTimeout(() => { fim(); rej(Object.assign(new Error('O site não respondeu. Confira a internet e tente de novo.'), {mudo: true})); }, prazo);
+    addEventListener('message', ouvir);
+    if (acao !== 'ping') siteFrame.addEventListener('load', trocou);
+    siteFrame.contentWindow.postMessage({tipo: 'controlenf-ponte-' + acao, id, ...extra}, SITE_ORIGEM);
+  });
+  for (let vez = 0; ; vez++) {
+    for (let i = 0; ; i++) {
+      try { await enviar('ping', {}, 1500); break; }
+      catch (e) { if (!e.mudo || i >= 20) throw e; }
+    }
+    try { return await enviar(tipo, dados, 90000); }
+    catch (e) { if (!e.trocou || tipo === 'anexar' || vez >= 3) throw e; }
+  }
+}
+const entrarNoSite = () => { fecharDrawer(); abrirSite(); toast('Entre no site com seu usuário e depois tente de novo.', 'err', 9000); };
+let sincronizando = null;
+function sincronizarSite(avisar = false) {
+  sincronizando ||= (async () => {
+    const {contas} = await pedirAoSite('consultar');
+    const r = await api('/api/site/sincronizar', {method: 'POST', json: {contas}});
+    await recarregar();
+    if (avisar) toast(`Pagamentos atualizados: ${r.notas} nota(s) encontradas no site.`);
+  })().finally(() => { sincronizando = null; });
+  // Atualização automática fica em silêncio (ex.: ainda não entrou no site).
+  return sincronizando.catch(e => { if (avisar) e.login ? entrarNoSite() : falha(e); });
+}
+$('#btn-sync-site').onclick = async e => {
+  const b = e.currentTarget;
+  b.disabled = true; b.textContent = 'Atualizando…';
+  try { await sincronizarSite(true); }
+  finally { b.disabled = false; b.textContent = 'Atualizar pagamentos'; }
+};
+
+function siteSecao(n) {
+  if (!n.site.length) return '<div class="sub">Esta nota não foi encontrada no site. Use “Atualizar pagamentos” no topo se acabou de lançar.</div>';
+  return n.site.map((p, i) => `
+    <div style="padding:8px 0;border-top:${i ? '1px solid var(--border)' : '0'}">
+      <div class="strong">${p.total > 1 ? `Parcela ${p.parcela}/${p.total} · ` : ''}${brl(p.valor)} · vence ${p.vencimento ? fmtData(p.vencimento) : 'sem data'}</div>
+      <div class="sub">${p.pago_em ? `✓ Pago em ${fmtData(p.pago_em)}${p.forma ? ' · ' + esc(p.forma) : ''}` : `Em aberto${p.forma ? ' · ' + esc(p.forma) : ''}`}</div>
+      <div class="tags" style="gap:6px;margin-top:6px;align-items:center">
+        ${p.anexos.filter(a => a.tipo === 'comprovante').map(a => `<button class="btn sm" data-comp="${esc(a.caminho)}" title="${esc(a.nome)}">Ver comprovante</button>`).join('')}
+        ${p.pago_em && !p.comprovantes ? '<span class="tagchip" style="--c:#dc2626">⚠ Paga sem comprovante</span>' : ''}
+        <button class="btn sm" data-anexar="${esc(p.conta_id)}">Anexar comprovante</button>
+      </div>
+    </div>`).join('');
+}
+function ligarSiteSecao(n) {
+  drawer.querySelectorAll('[data-comp]').forEach(b => b.onclick = async () => {
+    try { window.open((await pedirAoSite('abrir', {caminho: b.dataset.comp})).url, '_blank'); }
+    catch (e) { e.login ? entrarNoSite() : falha(e); }
+  });
+  drawer.querySelectorAll('[data-anexar]').forEach(b => b.onclick = () => {
+    const campo = Object.assign(document.createElement('input'), {type: 'file', accept: '.pdf,image/*'});
+    campo.onchange = async () => {
+      const arquivo = campo.files[0];
+      if (!arquivo) return;
+      b.disabled = true; b.textContent = 'Enviando…';
+      try {
+        await pedirAoSite('consultar'); // garante que o site já abriu por completo antes de enviar
+        await pedirAoSite('anexar', {conta: b.dataset.anexar, arquivo});
+        toast('Comprovante anexado no site.');
+        await sincronizarSite();
+        abrirNota(n.id);
+      } catch (e) { e.login ? entrarNoSite() : falha(e); b.disabled = false; b.textContent = 'Anexar comprovante'; }
+    };
+    campo.click();
+  });
+}
 $('#cp-enviar').onclick = async e => {
   const b = e.currentTarget, mes = $('#cp-mes').value;
   b.disabled = true;
@@ -1665,7 +1774,7 @@ $('#btn-gerenciar-tags').onclick = abrirGerenciarTags;
 // ------------------------------------------------------------------ início
 setInterval(() => fetch('/api/ping').catch(() => {}), 10000);
 fetch('/api/ping').catch(() => {});
-recarregar();
+recarregar().then(() => sincronizarSite());
 </script>
 </body>
 </html>

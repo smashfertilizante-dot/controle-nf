@@ -6,6 +6,7 @@ Execute com:  python app.py            (abre em janela própria)
 import io
 import logging
 import os
+import json
 import re
 import socket
 import sqlite3
@@ -179,15 +180,27 @@ CAMPOS_LISTA = """n.id, n.chave, n.numero, n.serie, n.modelo, n.tipo, n.natureza
     n.emit_doc, n.emit_nome, n.emit_fantasia, n.emit_uf, n.dest_nome, n.valor_total,
     n.situacao_sefaz, n.status_id, n.observacao, n.importado_em, n.atualizado_em,
     n.forma_pagamento, n.forma_origem, n.pagamento_real,
+    (SELECT COUNT(*) FROM site_parcelas sp WHERE sp.nota_id = n.id) AS site_total,
+    (SELECT COUNT(*) FROM site_parcelas sp WHERE sp.nota_id = n.id AND sp.pago_em IS NOT NULL) AS site_pagas,
+    (SELECT MAX(sp.pago_em) FROM site_parcelas sp WHERE sp.nota_id = n.id) AS site_pago_em,
+    (SELECT COUNT(*) FROM site_parcelas sp WHERE sp.nota_id = n.id AND sp.pago_em IS NOT NULL
+        AND sp.comprovantes = 0) AS site_sem_comprovante,
     s.nome AS status_nome, s.cor AS status_cor, s.ordem AS status_ordem,
     (SELECT group_concat(nt.tag_id) FROM nota_tags nt WHERE nt.nota_id = n.id) AS tag_ids"""
 
 
 # Formas que podem ser marcadas como pagamento real (o que de fato aconteceu).
-FORMAS_REAIS = ["PIX", "Boleto", "Cartão", "Transferência", "Dinheiro", "Cheque", "Sem pagamento", "Outros"]
+FORMAS_REAIS = ["PIX", "Boleto", "Cartão", "Transferência", "Dinheiro", "Cheque", "Débito automático", "Sem pagamento", "Outros"]
 # Nos filtros vale o pagamento real; sem ele, o que a nota informa.
 PAGAMENTO_EFETIVO = "COALESCE(NULLIF(n.pagamento_real, ''), n.forma_pagamento, '')"
 CHAVE_FORNECEDOR = "COALESCE(NULLIF(n.emit_doc, ''), n.emit_nome, '')"
+_DO_SITE = "EXISTS (SELECT 1 FROM site_parcelas sp WHERE sp.nota_id = n.id AND {})"
+SITE_FILTROS = {
+    "sem_comprovante": _DO_SITE.format("sp.pago_em IS NOT NULL AND sp.comprovantes = 0"),
+    "paga": _DO_SITE.format("1") + " AND NOT " + _DO_SITE.format("sp.pago_em IS NULL"),
+    "aberta": _DO_SITE.format("sp.pago_em IS NULL"),
+    "fora": "NOT " + _DO_SITE.format("1"),
+}
 
 
 @app.get("/api/notas")
@@ -205,6 +218,9 @@ def listar_notas():
     elif a.get("pag"):
         where.append(f"(' + ' || {PAGAMENTO_EFETIVO} || ' + ') LIKE ?")
         params.append(f"% + {a['pag']} + %")
+    site = SITE_FILTROS.get(a.get("site"))
+    if site:
+        where.append(site)
     if a.get("tipo"):
         where.append("n.tipo = ?")
         params.append(a["tipo"])
@@ -350,9 +366,73 @@ def obter_nota(nid):
     d["duplicatas"] = [dict(r) for r in c.execute("SELECT * FROM duplicatas WHERE nota_id = ? ORDER BY vencimento", (nid,))]
     d["historico"] = [dict(r) for r in c.execute("SELECT * FROM historico WHERE nota_id = ? ORDER BY id DESC", (nid,))]
     d["pagamentos"] = [dict(r) for r in c.execute("SELECT * FROM pagamentos WHERE nota_id = ? ORDER BY id", (nid,))]
+    d["site"] = [{**dict(r), "anexos": json.loads(r["anexos"] or "[]")} for r in c.execute(
+        "SELECT * FROM site_parcelas WHERE nota_id = ? ORDER BY parcela, vencimento", (nid,))]
     d["tags"] = [dict(r) for r in c.execute(
         "SELECT t.* FROM tags t JOIN nota_tags nt ON nt.tag_id = t.id WHERE nt.nota_id = ? ORDER BY t.nome", (nid,))]
     return jsonify(d)
+
+
+# --------------------------------------------------------------------- pagamentos vindos do site
+def _formas_pagas(parcelas):
+    """Formas de pagamento (forma, pago_em) das parcelas já pagas no site, nos nomes usados aqui.
+    "Sem pagamento" em conta paga é só o texto que veio da nota, não o que aconteceu: não conta."""
+    formas = set()
+    for forma, pago_em in parcelas:
+        if pago_em:
+            for f in (forma or "").split(" + "):
+                if f and f != "Sem pagamento":
+                    formas.add(f if f in FORMAS_REAIS else "Outros")
+    return formas
+
+
+def _so_digitos(v):
+    return re.sub(r"\D", "", str(v or ""))
+
+
+@app.post("/api/site/sincronizar")
+def sincronizar_site():
+    """Recebe as contas do site e atualiza a cópia local: pagamento, forma e comprovantes de cada nota."""
+    contas_site = (request.get_json(silent=True) or {}).get("contas")
+    if not isinstance(contas_site, list) or not contas_site:
+        return erro("O site não devolveu nenhuma conta; nada foi alterado.")
+    c = conn()
+    por_chave, por_numero = {}, {}
+    for n in c.execute("SELECT id, chave, numero, emit_doc FROM notas"):
+        por_chave[n["chave"]] = n["id"]
+        por_numero[(_so_digitos(n["emit_doc"]), _so_digitos(n["numero"]).lstrip("0"))] = n["id"]
+
+    achadas = {}
+    for conta in contas_site:
+        if conta.get("nota_chave"):
+            ids = {por_chave.get(conta["nota_chave"])}
+        else:  # lançada à mão no site: mesmo CNPJ e número de nota no campo documento
+            doc = _so_digitos(conta.get("fornecedor_doc"))
+            numeros = re.findall(r"\d+", conta.get("documento") or "")
+            ids = {por_numero.get((doc, x.lstrip("0"))) for x in numeros} if doc else set()
+        for nid in ids - {None}:
+            achadas.setdefault(nid, []).append(conta)
+
+    # Só muda o pagamento real quando o site mudou: o que foi marcado à mão depois continua valendo.
+    antes = {}
+    for r in c.execute("SELECT nota_id, forma, pago_em FROM site_parcelas"):
+        antes.setdefault(r["nota_id"], []).append((r["forma"], r["pago_em"]))
+    c.execute("DELETE FROM site_parcelas")
+    mudaram = 0
+    for nid, lista in achadas.items():
+        for conta in lista:
+            anexos = conta.get("anexos") or []
+            c.execute(
+                "INSERT OR REPLACE INTO site_parcelas VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (nid, str(conta.get("id")), conta.get("parcela"), conta.get("total_parcelas"),
+                 conta.get("vencimento"), float(conta.get("valor") or 0), conta.get("forma_pagamento") or "",
+                 conta.get("pago_em") or None, sum(a.get("tipo") == "comprovante" for a in anexos),
+                 json.dumps(anexos, ensure_ascii=False), agora()))
+        formas = _formas_pagas((x.get("forma_pagamento"), x.get("pago_em")) for x in lista)
+        if formas and formas != _formas_pagas(antes.get(nid, [])):
+            mudaram += _definir_pagamento_real(c, nid, formas)
+    c.commit()
+    return jsonify(ok=True, notas=len(achadas), formas_alteradas=mudaram)
 
 
 # --------------------------------------------------------------------- tags

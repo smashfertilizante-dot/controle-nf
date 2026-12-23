@@ -123,6 +123,22 @@ CREATE TABLE IF NOT EXISTS contas_pagar (
     pago_em    TEXT,
     PRIMARY KEY (nota_id, parcela)
 );
+
+-- Cópia do que está no site Contas a pagar: pagamento e comprovantes de cada conta da nota.
+CREATE TABLE IF NOT EXISTS site_parcelas (
+    nota_id       INTEGER NOT NULL REFERENCES notas(id) ON DELETE CASCADE,
+    conta_id      TEXT NOT NULL,
+    parcela       INTEGER,
+    total         INTEGER,
+    vencimento    TEXT,
+    valor         REAL,
+    forma         TEXT,
+    pago_em       TEXT,
+    comprovantes  INTEGER NOT NULL DEFAULT 0,
+    anexos        TEXT,
+    atualizado_em TEXT,
+    PRIMARY KEY (nota_id, conta_id)
+);
 """
 
 COLUNAS_NOVAS_NOTAS = ["forma_pagamento", "forma_origem", "pix_chave", "pagamento_real",
